@@ -4,6 +4,7 @@ Status: todo
 Owner: unassigned
 Milestone: Фаза 1 MVP
 Depends on: 002
+Model: opencode-go/deepseek-v4-pro
 Links: docs/DESIGN.md §6
 
 ## Цель

@@ -4,6 +4,7 @@ Status: todo           # todo | in-progress | review | done | blocked
 Owner: unassigned      # agent-<name> | unassigned
 Milestone: <Фаза N>
 Depends on: —          # id задач, от которых зависит, или —
+Model: opencode-go/deepseek-v4-pro   # модель генерации: opencode-go/deepseek-v4-pro | opencode-go/deepseek-v4.1-flash
 Links: docs/DESIGN.md §<раздел>
 
 ## Цель
