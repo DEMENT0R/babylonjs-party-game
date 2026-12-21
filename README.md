@@ -1,2 +1,8 @@
 # babylonjs-party-game
 
+Сборник мини-игр для компании у телевизора (Babylon.js, GitHub Pages).
+
+Дизайн и архитектура: [docs/DESIGN.md](docs/DESIGN.md).
+
+Правила внесения правок: [CONTRIBUTING.md](CONTRIBUTING.md).
+
