@@ -8,3 +8,5 @@
 
 Трекер работ: [docs/tasks/README.md](docs/tasks/README.md).
 
+История изменений: [CHANGELOG.md](CHANGELOG.md).
+
