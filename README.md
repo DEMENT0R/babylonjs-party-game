@@ -6,3 +6,5 @@
 
 Правила внесения правок: [CONTRIBUTING.md](CONTRIBUTING.md).
 
+Трекер работ: [docs/tasks/README.md](docs/tasks/README.md).
+
