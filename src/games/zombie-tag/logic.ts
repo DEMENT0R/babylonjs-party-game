@@ -1,5 +1,6 @@
 import type { PlayerId, PlayerRef, ScoreMap } from '@/shared/types';
 import type { PlayerInput } from '@/core/contracts/types';
+import { resolveCollisions, stepMovement } from '@/core/engines/arena';
 import { isRecord } from '@/shared/validate';
 
 export type Role = 'human' | 'zombie';
@@ -120,22 +121,13 @@ export class ZombieLogic {
     if (this.phase !== 'running') return;
     this.timeLeft -= dt;
 
-    for (const b of this.bodies) {
-      const input = this.inputs.get(b.id) ?? { x: 0, y: 0 };
-      b.vx += input.x * this.config.accel * dt;
-      b.vy += input.y * this.config.accel * dt;
-      const damp = Math.max(0, 1 - this.config.friction * dt);
-      b.vx *= damp;
-      b.vy *= damp;
-      const speed = Math.hypot(b.vx, b.vy);
-      if (speed > this.config.maxSpeed) {
-        b.vx = (b.vx / speed) * this.config.maxSpeed;
-        b.vy = (b.vy / speed) * this.config.maxSpeed;
-      }
-      b.x += b.vx * dt;
-      b.y += b.vy * dt;
-      this.clampToArena(b);
-    }
+    stepMovement(
+      this.bodies,
+      (id) => this.inputs.get(id) ?? { x: 0, y: 0 },
+      { accel: this.config.accel, maxSpeed: this.config.maxSpeed, friction: this.config.friction },
+      dt,
+    );
+    for (const b of this.bodies) this.clampToArena(b);
 
     this.collide();
     this.infect();
@@ -214,32 +206,7 @@ export class ZombieLogic {
   }
 
   private collide(): void {
-    const min = this.config.playerRadius * 2;
-    for (let i = 0; i < this.bodies.length; i++) {
-      for (let j = i + 1; j < this.bodies.length; j++) {
-        const a = this.bodies[i];
-        const b = this.bodies[j];
-        const dx = b.x - a.x;
-        const dy = b.y - a.y;
-        const dist = Math.hypot(dx, dy);
-        if (dist >= min || dist === 0) continue;
-        const nx = dx / dist;
-        const ny = dy / dist;
-        const overlap = min - dist;
-        a.x -= nx * overlap / 2;
-        a.y -= ny * overlap / 2;
-        b.x += nx * overlap / 2;
-        b.y += ny * overlap / 2;
-        const rel = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
-        if (rel < 0) {
-          const impulse = -rel * 0.5;
-          a.vx -= nx * impulse;
-          a.vy -= ny * impulse;
-          b.vx += nx * impulse;
-          b.vy += ny * impulse;
-        }
-      }
-    }
+    resolveCollisions(this.bodies, this.config.playerRadius);
   }
 
   private infect(): void {

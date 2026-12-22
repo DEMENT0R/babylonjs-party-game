@@ -1,5 +1,6 @@
 import type { PlayerId, PlayerRef, ScoreMap } from '@/shared/types';
 import type { PlayerInput } from '@/core/contracts/types';
+import { resolveCollisions, stepMovement } from '@/core/engines/arena';
 import { isRecord } from '@/shared/validate';
 
 export type SumatorioPhase = 'running' | 'roundEnd' | 'finished';
@@ -147,22 +148,12 @@ export class SumatorioLogic {
     const progress = 1 - this.timeLeft / this.config.roundDurationSec;
     this.ringRadius = this.config.ringStart - (this.config.ringStart - this.config.ringEnd) * progress;
 
-    for (const b of this.bodies) {
-      if (!b.alive) continue;
-      const input = this.inputs.get(b.id) ?? { x: 0, y: 0 };
-      b.vx += input.x * this.config.accel * dt;
-      b.vy += input.y * this.config.accel * dt;
-      const damp = Math.max(0, 1 - this.config.friction * dt);
-      b.vx *= damp;
-      b.vy *= damp;
-      const speed = Math.hypot(b.vx, b.vy);
-      if (speed > this.config.maxSpeed) {
-        b.vx = (b.vx / speed) * this.config.maxSpeed;
-        b.vy = (b.vy / speed) * this.config.maxSpeed;
-      }
-      b.x += b.vx * dt;
-      b.y += b.vy * dt;
-    }
+    stepMovement(
+      this.bodies.filter((b) => b.alive),
+      (id) => this.inputs.get(id) ?? { x: 0, y: 0 },
+      { accel: this.config.accel, maxSpeed: this.config.maxSpeed, friction: this.config.friction },
+      dt,
+    );
 
     this.collide();
     this.eliminate();
@@ -220,35 +211,14 @@ export class SumatorioLogic {
   }
 
   private collide(): void {
-    const min = this.config.playerRadius * 2;
-    for (let i = 0; i < this.bodies.length; i++) {
-      for (let j = i + 1; j < this.bodies.length; j++) {
-        const a = this.bodies[i];
-        const b = this.bodies[j];
-        if (!a.alive || !b.alive) continue;
-        const dx = b.x - a.x;
-        const dy = b.y - a.y;
-        const dist = Math.hypot(dx, dy);
-        if (dist >= min || dist === 0) continue;
-        const nx = dx / dist;
-        const ny = dy / dist;
-        const overlap = min - dist;
-        a.x -= nx * overlap / 2;
-        a.y -= ny * overlap / 2;
-        b.x += nx * overlap / 2;
-        b.y += ny * overlap / 2;
-        const rel = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
-        if (rel < 0) {
-          const impulse = -rel * 0.5;
-          a.vx -= nx * impulse;
-          a.vy -= ny * impulse;
-          b.vx += nx * impulse;
-          b.vy += ny * impulse;
-        }
-        this.lastToucher.set(a.id, b.id);
-        this.lastToucher.set(b.id, a.id);
-      }
-    }
+    resolveCollisions(
+      this.bodies.filter((b) => b.alive),
+      this.config.playerRadius,
+      (aId, bId) => {
+        this.lastToucher.set(aId, bId);
+        this.lastToucher.set(bId, aId);
+      },
+    );
   }
 
   private eliminate(): void {

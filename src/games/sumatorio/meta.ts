@@ -1,4 +1,5 @@
 import type { GameMeta } from '@/core/contracts/types';
+import { ARENA_ENGINE_VERSION } from '@/core/engines/arena';
 
 export const meta: GameMeta = {
   id: 'sumatorio',
@@ -7,6 +8,6 @@ export const meta: GameMeta = {
   maxPlayers: 8,
   durationSec: 240,
   inputs: ['phone', 'gamepad'],
-  engineVersion: 'A',
+  engineVersion: ARENA_ENGINE_VERSION,
   flags: { enabled: true },
 };

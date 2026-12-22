@@ -1,5 +1,6 @@
 import type { PlayerId, PlayerRef, ScoreMap } from '@/shared/types';
 import type { PlayerInput } from '@/core/contracts/types';
+import { resolveCollisions, stepMovement } from '@/core/engines/arena';
 import { isRecord } from '@/shared/validate';
 
 export type FootballPhase = 'running' | 'finished';
@@ -121,22 +122,13 @@ export class FootballLogic {
     if (this.phase !== 'running') return;
     this.timeLeft -= dt;
 
-    for (const b of this.bodies) {
-      const input = this.inputs.get(b.id) ?? { x: 0, y: 0 };
-      b.vx += input.x * this.config.accel * dt;
-      b.vy += input.y * this.config.accel * dt;
-      const damp = Math.max(0, 1 - this.config.friction * dt);
-      b.vx *= damp;
-      b.vy *= damp;
-      const speed = Math.hypot(b.vx, b.vy);
-      if (speed > this.config.maxSpeed) {
-        b.vx = (b.vx / speed) * this.config.maxSpeed;
-        b.vy = (b.vy / speed) * this.config.maxSpeed;
-      }
-      b.x += b.vx * dt;
-      b.y += b.vy * dt;
-      this.clampPlayer(b);
-    }
+    stepMovement(
+      this.bodies,
+      (id) => this.inputs.get(id) ?? { x: 0, y: 0 },
+      { accel: this.config.accel, maxSpeed: this.config.maxSpeed, friction: this.config.friction },
+      dt,
+    );
+    for (const b of this.bodies) this.clampPlayer(b);
 
     this.collidePlayers();
     this.ballPlayerInteraction();
@@ -186,24 +178,7 @@ export class FootballLogic {
   }
 
   private collidePlayers(): void {
-    const min = this.config.playerRadius * 2;
-    for (let i = 0; i < this.bodies.length; i++) {
-      for (let j = i + 1; j < this.bodies.length; j++) {
-        const a = this.bodies[i];
-        const b = this.bodies[j];
-        const dx = b.x - a.x;
-        const dy = b.y - a.y;
-        const dist = Math.hypot(dx, dy);
-        if (dist >= min || dist === 0) continue;
-        const nx = dx / dist;
-        const ny = dy / dist;
-        const overlap = min - dist;
-        a.x -= nx * overlap / 2;
-        a.y -= ny * overlap / 2;
-        b.x += nx * overlap / 2;
-        b.y += ny * overlap / 2;
-      }
-    }
+    resolveCollisions(this.bodies, this.config.playerRadius);
   }
 
   private ballPlayerInteraction(): void {
