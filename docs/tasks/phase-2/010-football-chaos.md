@@ -1,7 +1,7 @@
 # 010 — «Футбол-хаос»
 
-Status: todo
-Owner: unassigned
+Status: done
+Owner: agent-main
 Milestone: Фаза 2
 Depends on: 005
 Model: opencode-go/deepseek-v4-pro
@@ -20,8 +20,13 @@ Real-time: один гигантский мяч, один «гол», все в 
 - [ ] conformance-тест + свои тесты (голы/столкновения/детерминизм)
 
 ## Прогресс / Handoff
+- 2026-12-23 agent-main: `games/football-chaos` (index+schema+meta+logic). Один гигантский мяч, один «гол», авто-удар при касании, отскок от стен, очки за гол. Ввод tilt/стик + геймпад; 3D-сцена (поле, стойки ворот, мяч). Игра — отдельный чанк.
 
 ## Проверки
+- `check:contract` — зелёный (conformance покрывает football-chaos)
+- тесты `games/football-chaos` — 6 зелёных (ввод/удар/гол/отскок/детерминизм/таймер)
+- `npm run check` — 63 зелёных
+- `npm run build` — зелёный (football-chaos — отдельный чанк)
 
 ## Блокеры
 - —

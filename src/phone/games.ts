@@ -3,6 +3,7 @@ import type { SumatorioPrivate } from '@/games/sumatorio/logic';
 import type { PravdaBroadcast, PravdaPrivate } from '@/games/pravda-ili-lazha/logic';
 import type { KarakuliBroadcast, KarakuliPrivate } from '@/games/karakuli/logic';
 import type { ZombieBroadcast, ZombiePrivate } from '@/games/zombie-tag/logic';
+import type { FootballPrivate } from '@/games/football-chaos/logic';
 import { renderStrokesSvg } from '@/shared/svg';
 import { escapeHtml } from '@/shared/dom';
 import { t } from '@/core/i18n';
@@ -31,6 +32,8 @@ export function renderGameUi(
       return renderKarakuli(broadcast as KarakuliBroadcast, privateState as KarakuliPrivate, nameOf);
     case 'zombie-tag':
       return renderZombie(broadcast as ZombieBroadcast, privateState as ZombiePrivate);
+    case 'football-chaos':
+      return renderFootball(privateState as FootballPrivate);
     default:
       return `<p class="muted">${t('phone.waiting')}</p>`;
   }
@@ -187,4 +190,13 @@ function renderZombie(b: ZombieBroadcast, p: ZombiePrivate): string {
   return `<p class="muted">${hint}</p>
     <div id="tilt-pad" class="tilt-pad"><div id="tilt-dot" class="tilt-dot"></div></div>
     <p class="muted">${t('game.zombie-tag.score', { n: p.score })}</p>`;
+}
+
+function renderFootball(p: FootballPrivate): string {
+  if (p.phase === 'finished') {
+    return `<h2>${t('host.lobby.results.title')}</h2><p class="muted">${t('phone.waiting')}</p>`;
+  }
+  return `<p class="muted">${t('game.football-chaos.hint')}</p>
+    <div id="tilt-pad" class="tilt-pad"><div id="tilt-dot" class="tilt-dot"></div></div>
+    <p class="muted">${t('game.football-chaos.score', { n: p.score })}</p>`;
 }

@@ -123,6 +123,11 @@ export const ru: Record<string, string> = {
   'game.zombie-tag.humansWin': 'Люди победили!',
   'game.zombie-tag.zombiesWin': 'Зомби победили!',
 
+  // Футбол-хаос
+  'game.football-chaos.title': 'Футбол-хаос',
+  'game.football-chaos.hint': 'Толкай мяч в ворота!',
+  'game.football-chaos.score': 'Голы: {n}',
+
   // Ошибки
   'error.badProtocol': 'Несовместимая версия протокола',
   'error.invalidMessage': 'Некорректное сообщение',

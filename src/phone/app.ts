@@ -305,7 +305,7 @@ export class PhoneApp {
   }
 
   private bindGameControls(): void {
-    if (this.currentGameId === 'sumatorio' || this.currentGameId === 'zombie-tag') this.bindTiltPad();
+    if (this.currentGameId === 'sumatorio' || this.currentGameId === 'zombie-tag' || this.currentGameId === 'football-chaos') this.bindTiltPad();
     if (this.currentGameId === 'karakuli') this.bindDrawPad();
   }
 
