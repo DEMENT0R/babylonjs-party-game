@@ -1,4 +1,5 @@
 import type { GameMeta } from '@/core/contracts/types';
+import { PHYSICS_ENGINE_VERSION } from '@/core/engines/physics';
 
 export const meta: GameMeta = {
   id: 'snowboard-crash',
@@ -7,6 +8,6 @@ export const meta: GameMeta = {
   maxPlayers: 8,
   durationSec: 240,
   inputs: ['phone', 'gamepad'],
-  engineVersion: 'B',
+  engineVersion: PHYSICS_ENGINE_VERSION,
   flags: { enabled: true },
 };

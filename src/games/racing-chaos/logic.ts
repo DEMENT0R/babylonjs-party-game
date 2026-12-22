@@ -1,5 +1,6 @@
 import type { PlayerId, PlayerRef, ScoreMap } from '@/shared/types';
 import type { PlayerInput } from '@/core/contracts/types';
+import { createSlowMo, isSlowMo, tickSlowMo, triggerSlowMo } from '@/core/engines/physics';
 
 export type RacingPhase = 'running' | 'finished';
 
@@ -19,6 +20,7 @@ export interface RacingBroadcast {
   winner: PlayerId | null;
   event: 'chicken' | 'trampoline' | null;
   eventTarget: PlayerId | null;
+  slowMoActive: boolean;
 }
 
 export interface RacingPrivate {
@@ -81,6 +83,7 @@ export class RacingLogic {
   private event: 'chicken' | 'trampoline' | null = null;
   private eventTarget: PlayerId | null = null;
   private eventTimer: number;
+  private slowMo = createSlowMo();
   private _finished = false;
 
   constructor(players: PlayerRef[], rng: () => number, config: Partial<RacingConfig> = {}) {
@@ -129,6 +132,7 @@ export class RacingLogic {
 
   tick(dt: number): void {
     if (this.phase !== 'running') return;
+    tickSlowMo(this.slowMo, dt);
 
     const avg = this.racers.reduce((sum, r) => sum + r.s, 0) / Math.max(1, this.racers.length);
 
@@ -174,6 +178,7 @@ export class RacingLogic {
       winner: this.winner,
       event: this.event,
       eventTarget: this.eventTarget,
+      slowMoActive: isSlowMo(this.slowMo),
     };
   }
 
@@ -200,6 +205,7 @@ export class RacingLogic {
     this.eventTarget = target.id;
     if (type === 'chicken') {
       target.speed *= this.config.chickenSlow;
+      triggerSlowMo(this.slowMo, 0.8);
     } else {
       target.speed = Math.min(this.config.maxSpeed, target.speed + this.config.trampolineBoost);
     }

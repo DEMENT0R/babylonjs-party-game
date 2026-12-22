@@ -1,5 +1,6 @@
 import type { PlayerId, PlayerRef, ScoreMap } from '@/shared/types';
 import type { PlayerInput } from '@/core/contracts/types';
+import { createSlowMo, isSlowMo, tickSlowMo, triggerSlowMo } from '@/core/engines/physics';
 import { isRecord } from '@/shared/validate';
 
 export type SnowboardPhase = 'riding' | 'rating' | 'finished';
@@ -26,6 +27,7 @@ export interface SnowboardBroadcast {
   obstacles: Obstacle[];
   scores: ScoreMap;
   ratingAvg: number | null;
+  slowMoActive: boolean;
 }
 
 export interface SnowboardPrivate {
@@ -91,6 +93,7 @@ export class SnowboardLogic {
   private ratingAvg: number | null = null;
   private timer = 0;
   private steerInput = 0;
+  private slowMo = createSlowMo();
   private _finished = false;
 
   constructor(players: PlayerRef[], rng: () => number, config: Partial<SnowboardConfig> = {}) {
@@ -149,6 +152,7 @@ export class SnowboardLogic {
   }
 
   tick(dt: number): void {
+    tickSlowMo(this.slowMo, dt);
     this.timer -= dt;
     if (this.phase === 'riding') {
       this.tickRiding(dt);
@@ -169,6 +173,7 @@ export class SnowboardLogic {
       obstacles: this.obstacles,
       scores: { ...this.scores },
       ratingAvg: this.ratingAvg,
+      slowMoActive: isSlowMo(this.slowMo),
     };
   }
 
@@ -231,6 +236,7 @@ export class SnowboardLogic {
         this.scores[r.id] = (this.scores[r.id] ?? 0) + this.config.pointsPerJump;
       } else if (Math.abs(r.x - o.x) < this.config.obstacleHalfWidth) {
         r.crashed = true;
+        triggerSlowMo(this.slowMo, 1.0);
       }
       this.nextObstacle++;
     }

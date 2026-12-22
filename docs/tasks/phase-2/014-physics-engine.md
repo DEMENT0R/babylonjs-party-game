@@ -1,7 +1,7 @@
 # 014 — Движок B (физика)
 
-Status: todo
-Owner: unassigned
+Status: done
+Owner: agent-main
 Milestone: Фаза 2
 Depends on: 012, 013
 Model: opencode-go/deepseek-v4-pro
@@ -17,8 +17,13 @@ Links: docs/DESIGN.md §7.1, §9.9
 - [ ] свои тесты движка; conformance не нарушен
 
 ## Прогресс / Handoff
+- 2026-12-23 agent-main: `core/engines/physics` (`PHYSICS_ENGINE_VERSION='B'`, `SlowMo`: `createSlowMo`/`triggerSlowMo`/`tickSlowMo`/`isSlowMo`). Сноуборд (авария → slow-mo) и Гонки (курица → spin-out slow-mo) переведены на движок; `meta.engineVersion` ссылается на константу версии.
 
 ## Проверки
+- тесты `core/engines/physics` — 2 зелёных (версия/slow-mo)
+- тесты snowboard/racing — без изменений, зелёные (11)
+- `npm run check` — 79 зелёных
+- `npm run build` — зелёный
 
 ## Блокеры
 - —
