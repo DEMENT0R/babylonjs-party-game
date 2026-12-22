@@ -173,6 +173,11 @@ export const ru: Record<string, string> = {
   'game.bridge-disaster.pass': 'Доехал!',
   'game.bridge-disaster.fail': 'Упал!',
 
+  // Кипи мяч
+  'game.keepy-uppy.title': 'Кипи мяч',
+  'game.keepy-uppy.hint': 'Держите мяч в воздухе!',
+  'game.keepy-uppy.touches': 'Касаний: {n}',
+
   // Ошибки
   'error.badProtocol': 'Несовместимая версия протокола',
   'error.invalidMessage': 'Некорректное сообщение',

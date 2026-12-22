@@ -1,7 +1,7 @@
 # 019 — «Кипи мяч»
 
-Status: todo
-Owner: unassigned
+Status: done
+Owner: agent-main
 Milestone: Фаза 3
 Depends on: 011
 Model: opencode-go/deepseek-v4-pro
@@ -18,8 +18,13 @@ Links: docs/DESIGN.md §7.3
 - [ ] conformance-тест + свои тесты (касания/падение/очки)
 
 ## Прогресс / Handoff
+- 2026-12-23 agent-main: `games/keepy-uppy` (index+schema+meta+logic). Кооп: всей командой держать мяч в воздухе; гравитация, подброс касанием, счётчик касаний/падений, 60 с. Движение игроков через движок A (`stepMovement`). Ввод tilt/стик + геймпад; 3D-сцена. Игра — отдельный чанк.
 
 ## Проверки
+- `check:contract` — зелёный (conformance покрывает keepy-uppy)
+- тесты `games/keepy-uppy` — 5 зелёных (гравитация/касание/падение/таймер/детерминизм)
+- `npm run check` — 102 зелёных
+- `npm run build` — зелёный (keepy-uppy — отдельный чанк)
 
 ## Блокеры
 - —

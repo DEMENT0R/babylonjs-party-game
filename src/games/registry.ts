@@ -12,6 +12,7 @@ import { meta as charadesMeta } from './charades/meta';
 import { meta as hotBombMeta } from './hot-bomb/meta';
 import { meta as towerMeta } from './tower/meta';
 import { meta as bridgeDisasterMeta } from './bridge-disaster/meta';
+import { meta as keepyUppyMeta } from './keepy-uppy/meta';
 
 /**
  * Точка входа игры в ростер (§8.5). `meta` — статическая сводка для фильтра
@@ -35,6 +36,7 @@ export const games = {
   'hot-bomb': { load: () => import('./hot-bomb'), meta: hotBombMeta },
   tower: { load: () => import('./tower'), meta: towerMeta },
   'bridge-disaster': { load: () => import('./bridge-disaster'), meta: bridgeDisasterMeta },
+  'keepy-uppy': { load: () => import('./keepy-uppy'), meta: keepyUppyMeta },
 } satisfies Record<string, GameEntry>;
 
 export type GameId = keyof typeof games;

@@ -10,6 +10,7 @@ import type { CharadesPrivate } from '@/games/charades/logic';
 import type { HotBombPrivate } from '@/games/hot-bomb/logic';
 import type { TowerPrivate } from '@/games/tower/logic';
 import type { BridgeBroadcast, BridgePrivate } from '@/games/bridge-disaster/logic';
+import type { KeepyPrivate } from '@/games/keepy-uppy/logic';
 import { renderStrokesSvg } from '@/shared/svg';
 import { escapeHtml } from '@/shared/dom';
 import { t } from '@/core/i18n';
@@ -52,6 +53,8 @@ export function renderGameUi(
       return renderTower(privateState as TowerPrivate);
     case 'bridge-disaster':
       return renderBridge(broadcast as BridgeBroadcast, privateState as BridgePrivate);
+    case 'keepy-uppy':
+      return renderKeepy(privateState as KeepyPrivate);
     default:
       return `<p class="muted">${t('phone.waiting')}</p>`;
   }
@@ -290,4 +293,13 @@ function renderBridge(b: BridgeBroadcast, p: BridgePrivate): string {
   return `<h2>${t('game.bridge-disaster.bet')}</h2>
     <button class="vote-btn" data-act="bridge-bet" data-id="0">${t('game.bridge-disaster.pass')}</button>
     <button class="vote-btn" data-act="bridge-bet" data-id="1">${t('game.bridge-disaster.fail')}</button>`;
+}
+
+function renderKeepy(p: KeepyPrivate): string {
+  if (p.phase === 'finished') {
+    return `<h2>${t('host.lobby.results.title')}</h2><p class="muted">${t('phone.waiting')}</p>`;
+  }
+  return `<p class="muted">${t('game.keepy-uppy.hint')}</p>
+    <div id="tilt-pad" class="tilt-pad"><div id="tilt-dot" class="tilt-dot"></div></div>
+    <p class="muted">${t('game.keepy-uppy.touches', { n: p.touches })}</p>`;
 }
