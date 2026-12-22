@@ -200,6 +200,29 @@ export class LobbyEngine {
     this.removePlayer(playerId);
   }
 
+  /** Ведущий: завершить сессию → финальный подиум (§6.5). */
+  beginFinale(): void {
+    this.phase = 'finale';
+    this.timerEndsAt = null;
+    this.nextGameId = null;
+  }
+
+  /** Реванш: новая сессия с теми же игроками, очки сброшены. */
+  rematch(): void {
+    for (const id of Object.keys(this.scores)) this.scores[id] = 0;
+    this.recentlyPlayed = [];
+    this.lastResults = null;
+    this.lastWinner = null;
+    this.nextGameId = null;
+    this.spectators.clear();
+    this.phase = 'waiting';
+  }
+
+  /** Топ-N турнирной таблицы для подиума. */
+  podium(n = 3): Array<{ player: PlayerRef; score: number }> {
+    return this.standings().slice(0, n);
+  }
+
   /** Итоги игры → турнирная таблица, «недавние», results. */
   recordResult(scores: ScoreMap, winner: PlayerId | null): void {
     for (const [id, s] of Object.entries(scores)) {
@@ -237,6 +260,7 @@ export class LobbyEngine {
       lastResults: this.lastResults,
       lastWinner: this.lastWinner,
       nextGameId: this.nextGameId,
+      scores: { ...this.scores },
     };
   }
 }

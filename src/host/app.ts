@@ -19,6 +19,7 @@ import type { EndResult } from '@/core/contracts/types';
 import { isRecord, asString } from '@/shared/validate';
 import { escapeHtml } from '@/shared/dom';
 import { t } from '@/core/i18n';
+import { renderHostGameUi } from './games';
 
 const COUNTDOWN_MS = 3000;
 const RESULT_SHOW_MS = 7000;
@@ -59,6 +60,7 @@ export class HostApp {
   private resultsEndsAt: number | null = null;
   private announceText: string | null = null;
   private timerText: string | null = null;
+  private gameBroadcast: unknown = null;
   private inGame = false;
   private lastFrame = performance.now();
 
@@ -98,7 +100,11 @@ export class HostApp {
   private readonly events: SessionEvents = {
     onPhaseChange: () => {},
     onEnd: (result) => this.handleGameEnd(result),
-    broadcast: (msg) => this.transport.broadcast(makeEnvelope('game-broadcast', msg, this.session.activeGameId ?? undefined)),
+    broadcast: (msg) => {
+      this.gameBroadcast = msg;
+      this.renderGameContent();
+      this.transport.broadcast(makeEnvelope('game-broadcast', msg, this.session.activeGameId ?? undefined));
+    },
     sendPrivate: (pid, msg) => this.transport.sendTo(pid, makeEnvelope('game-private', msg, this.session.activeGameId ?? undefined)),
     announce: (text) => {
       this.announceText = text;
@@ -231,6 +237,20 @@ export class HostApp {
           this.directorForce(payload['gameId']);
         }
         break;
+      case 'finale':
+        if (this.isPhoneDirector(playerId)) {
+          this.lobby.beginFinale();
+          this.broadcastLobby();
+          this.renderLobby();
+        }
+        break;
+      case 'rematch':
+        if (this.isPhoneDirector(playerId)) {
+          this.lobby.rematch();
+          this.broadcastLobby();
+          this.renderLobby();
+        }
+        break;
       default:
         break;
     }
@@ -340,6 +360,8 @@ export class HostApp {
     this.inGame = false;
     this.announceText = null;
     this.timerText = null;
+    this.gameBroadcast = null;
+    this.renderGameContent();
     this.transport.broadcast(makeEnvelope('game-end', { scores: result.scores, winner, reason: result.reason }));
     this.resultsEndsAt = performance.now() + RESULT_SHOW_MS;
     this.broadcastLobby();
@@ -372,6 +394,7 @@ export class HostApp {
         <section class="panel lobby-panel" id="lobby-panel"></section>
       </main>
       <div id="countdown" class="countdown" hidden></div>
+      <div id="game-content" class="game-content" hidden></div>
       <div id="game-hud" class="game-hud" hidden></div>
     `;
   }
@@ -410,6 +433,16 @@ export class HostApp {
       case 'next':
         this.resultsEndsAt = null;
         this.beginNextVoting();
+        break;
+      case 'finale':
+        this.lobby.beginFinale();
+        this.broadcastLobby();
+        this.renderLobby();
+        break;
+      case 'rematch':
+        this.lobby.rematch();
+        this.broadcastLobby();
+        this.renderLobby();
         break;
       case 'duration': {
         const value = Number((el as HTMLSelectElement).value);
@@ -465,6 +498,9 @@ export class HostApp {
       case 'results':
         phaseHtml = this.renderResults();
         break;
+      case 'finale':
+        phaseHtml = this.renderFinale();
+        break;
     }
 
     panel.innerHTML = `
@@ -516,7 +552,40 @@ export class HostApp {
 
     return `<h2>${t('host.lobby.standings')}</h2>
       <ol class="standings">${standings || `<li class="muted">${t('host.noPlayers')}</li>`}</ol>
-      <button class="btn" data-act="next">${t('host.lobby.results.next')}</button>`;
+      <div class="director-row">
+        <button class="btn" data-act="next">${t('host.lobby.results.next')}</button>
+        <button class="btn secondary" data-act="finale">${t('host.finale.finish')}</button>
+      </div>`;
+  }
+
+  private renderFinale(): string {
+    const medals = ['🥇', '🥈', '🥉'];
+    const podium = this.lobby
+      .podium(3)
+      .map(
+        (s, i) => `<li><span class="rank">${medals[i] ?? `${i + 1}.`}</span>
+          <span class="avatar">${escapeHtml(s.player.avatar)}</span>
+          <span>${escapeHtml(s.player.name)}</span>
+          <span class="spacer"></span><span class="score">${s.score}</span></li>`,
+      )
+      .join('');
+
+    const table = this.lobby
+      .standings()
+      .map(
+        (s, i) => `<li><span class="rank">${i + 1}.</span>
+          <span class="avatar">${escapeHtml(s.player.avatar)}</span>
+          <span>${escapeHtml(s.player.name)}</span>
+          <span class="spacer"></span><span class="score">${s.score}</span></li>`,
+      )
+      .join('');
+
+    return `<h2>${t('host.finale.title')}</h2>
+      <p class="muted">${t('host.finale.podium')}</p>
+      <ol class="standings">${podium || `<li class="muted">${t('host.noPlayers')}</li>`}</ol>
+      <p class="muted">${t('host.lobby.standings')}</p>
+      <ol class="standings">${table || `<li class="muted">${t('host.noPlayers')}</li>`}</ol>
+      <button class="btn" data-act="rematch">${t('host.finale.rematch')}</button>`;
   }
 
   private renderHud(): void {
@@ -526,5 +595,23 @@ export class HostApp {
     hud.hidden = !hasContent || !this.inGame;
     hud.innerHTML = `${this.announceText ? `<p class="announce">${escapeHtml(this.announceText)}</p>` : ''}
       ${this.timerText ? `<p class="timer">${escapeHtml(this.timerText)}</p>` : ''}`;
+  }
+
+  private renderGameContent(): void {
+    const el = this.root.querySelector<HTMLElement>('#game-content');
+    if (!el) return;
+    const gameId = this.session.activeGameId;
+    if (!this.inGame || gameId === null || this.gameBroadcast === null) {
+      el.hidden = true;
+      el.innerHTML = '';
+      return;
+    }
+    const html = renderHostGameUi(gameId, this.gameBroadcast, (id) => this.nameOf(id));
+    el.hidden = html === '';
+    el.innerHTML = html;
+  }
+
+  private nameOf(playerId: string): string {
+    return this.lobby.snapshot().players.find((p) => p.id === playerId)?.name ?? playerId;
   }
 }

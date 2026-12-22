@@ -217,6 +217,9 @@ export class PhoneApp {
       case 'results':
         content = this.renderResults(snap);
         break;
+      case 'finale':
+        content = this.renderFinale(snap, isDirector);
+        break;
     }
 
     this.root.innerHTML = `<div class="phone-wrap"><div class="phone-card">${content}</div></div>`;
@@ -265,6 +268,25 @@ export class PhoneApp {
     return `<h2>${t('host.lobby.standings')}</h2>
       <ul class="standings">${standings}</ul>
       <p class="muted">${t('phone.waiting')}</p>`;
+  }
+
+  private renderFinale(snap: LobbyState, isDirector: boolean): string {
+    const sorted = Object.entries(snap.scores).sort(([, a], [, c]) => c - a);
+    const place = sorted.findIndex(([id]) => id === this.playerId) + 1;
+    const medals = ['🥇', '🥈', '🥉'];
+    const podium = sorted
+      .slice(0, 3)
+      .map(([id, s], i) => {
+        const p = snap.players.find((x) => x.id === id);
+        return `<li><span class="rank">${medals[i] ?? `${i + 1}.`}</span><span class="avatar">${escapeHtml(p?.avatar ?? '')}</span>
+          <span>${escapeHtml(p?.name ?? id)}</span><span class="spacer"></span><span class="score">${s}</span></li>`;
+      })
+      .join('');
+
+    return `<h2>${t('phone.finale.title')}</h2>
+      <p class="muted">${place > 0 ? t('phone.finale.yourPlace', { n: place }) : ''}</p>
+      <ol class="standings">${podium || `<li class="muted">${t('host.noPlayers')}</li>`}</ol>
+      ${isDirector ? `<button class="btn" data-act="rematch">${t('phone.finale.rematch')}</button>` : `<p class="muted">${t('phone.waiting')}</p>`}`;
   }
 
   private renderGame(): void {

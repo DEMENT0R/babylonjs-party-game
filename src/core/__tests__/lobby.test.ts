@@ -183,3 +183,35 @@ describe('LobbyEngine: турнирная таблица', () => {
     expect(s.find((x) => x.player.id === 'p2')?.score).toBe(5);
   });
 });
+
+describe('LobbyEngine: финал и реванш', () => {
+  it('beginFinale → finale, podium отдаёт топ-3, очки в снапшоте', () => {
+    const engine = new LobbyEngine('T');
+    engine.addPlayer(p1);
+    engine.addPlayer(p2);
+
+    engine.forcePick('a');
+    engine.recordResult({ p1: 5, p2: 2 }, p1.id);
+
+    engine.beginFinale();
+    expect(engine.currentPhase).toBe('finale');
+    expect(engine.podium(3)[0]).toMatchObject({ player: { id: 'p1' }, score: 5 });
+    expect(engine.snapshot().scores).toEqual({ p1: 5, p2: 2 });
+  });
+
+  it('rematch сбрасывает очки, историю и возвращает в waiting', () => {
+    const engine = new LobbyEngine('T');
+    engine.addPlayer(p1);
+    engine.addPlayer(p2);
+
+    engine.forcePick('a');
+    engine.recordResult({ p1: 5, p2: 2 }, p1.id);
+    engine.beginFinale();
+
+    engine.rematch();
+    expect(engine.currentPhase).toBe('waiting');
+    expect(engine.snapshot().scores).toEqual({ p1: 0, p2: 0 });
+    expect(engine.snapshot().recentlyPlayed).toEqual([]);
+    expect(engine.snapshot().lastResults).toBeNull();
+  });
+});

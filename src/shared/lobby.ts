@@ -1,6 +1,6 @@
 import type { PlayerId, PlayerRef, ScoreMap } from './types';
 
-export type LobbyPhase = 'waiting' | 'voting' | 'countdown' | 'results';
+export type LobbyPhase = 'waiting' | 'voting' | 'countdown' | 'results' | 'finale';
 
 export interface VoteOption {
   gameId: string;
@@ -22,6 +22,8 @@ export interface LobbyState {
   lastResults: ScoreMap | null;
   lastWinner: string | null;
   nextGameId: string | null;
+  /** Накопленные очки турнира (для финального табло/подиума). */
+  scores: ScoreMap;
 }
 
 export function emptyLobbyState(roomCode: string): LobbyState {
@@ -38,10 +40,13 @@ export function emptyLobbyState(roomCode: string): LobbyState {
     lastResults: null,
     lastWinner: null,
     nextGameId: null,
+    scores: {},
   };
 }
 
 /** Действия телефона в лобби. */
 export type LobbyAction =
   | { action: 'vote'; gameId: string | null }
-  | { action: 'abstain' };
+  | { action: 'abstain' }
+  | { action: 'finale' }
+  | { action: 'rematch' };
