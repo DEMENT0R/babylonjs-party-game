@@ -5,6 +5,7 @@ import type { KarakuliBroadcast, KarakuliPrivate } from '@/games/karakuli/logic'
 import type { ZombieBroadcast, ZombiePrivate } from '@/games/zombie-tag/logic';
 import type { FootballPrivate } from '@/games/football-chaos/logic';
 import type { RacingPrivate } from '@/games/racing-chaos/logic';
+import type { SnowboardPrivate } from '@/games/snowboard-crash/logic';
 import { renderStrokesSvg } from '@/shared/svg';
 import { escapeHtml } from '@/shared/dom';
 import { t } from '@/core/i18n';
@@ -37,6 +38,8 @@ export function renderGameUi(
       return renderFootball(privateState as FootballPrivate);
     case 'racing-chaos':
       return renderRacing(privateState as RacingPrivate);
+    case 'snowboard-crash':
+      return renderSnowboard(privateState as SnowboardPrivate);
     default:
       return `<p class="muted">${t('phone.waiting')}</p>`;
   }
@@ -211,4 +214,24 @@ function renderRacing(p: RacingPrivate): string {
   return `<p class="muted">${t('game.racing-chaos.hint')}</p>
     <button class="btn full" data-act="use-item">${t('game.racing-chaos.item')}</button>
     <p class="muted">${t('game.racing-chaos.lap', { n: p.lap + 1 })} · ${t('game.racing-chaos.score', { n: p.score })}</p>`;
+}
+
+function renderSnowboard(p: SnowboardPrivate): string {
+  if (p.phase === 'finished') {
+    return `<h2>${t('host.lobby.results.title')}</h2><p class="muted">${t('phone.waiting')}</p>`;
+  }
+  if (p.phase === 'rating') {
+    if (p.isRider) return `<p class="muted">${t('game.snowboard-crash.waitingRating')}</p>`;
+    if (p.myRating !== null) return `<p class="muted">${t('game.snowboard-crash.rated')}</p>`;
+    const buttons = [1, 2, 3, 4, 5]
+      .map((n) => `<button class="vote-btn" data-act="rate" data-id="${n}">${n}</button>`)
+      .join('');
+    return `<h2>${t('game.snowboard-crash.rate')}</h2><div class="vote-list">${buttons}</div>`;
+  }
+  if (p.isRider) {
+    return `<p class="muted">${t('game.snowboard-crash.steer')}</p>
+      <div id="tilt-pad" class="tilt-pad"><div id="tilt-dot" class="tilt-dot"></div></div>
+      <button class="btn full" data-act="jump">${t('game.snowboard-crash.jump')}</button>`;
+  }
+  return `<p class="muted">${t('game.snowboard-crash.spectate')}</p>`;
 }

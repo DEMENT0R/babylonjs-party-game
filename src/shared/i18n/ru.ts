@@ -135,6 +135,15 @@ export const ru: Record<string, string> = {
   'game.racing-chaos.lap': 'Круг {n}',
   'game.racing-chaos.score': 'Очки: {n}',
 
+  // Сноуборд-краш
+  'game.snowboard-crash.title': 'Сноуборд-краш',
+  'game.snowboard-crash.steer': 'Наклоняй, чтобы рулить',
+  'game.snowboard-crash.jump': 'Прыжок',
+  'game.snowboard-crash.rate': 'Оцени заезд',
+  'game.snowboard-crash.rated': 'Оценка принята',
+  'game.snowboard-crash.spectate': 'Смотри заезд',
+  'game.snowboard-crash.waitingRating': 'Ждём оценки зрителей…',
+
   // Ошибки
   'error.badProtocol': 'Несовместимая версия протокола',
   'error.invalidMessage': 'Некорректное сообщение',

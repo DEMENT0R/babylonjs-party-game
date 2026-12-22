@@ -305,7 +305,7 @@ export class PhoneApp {
   }
 
   private bindGameControls(): void {
-    if (this.currentGameId === 'sumatorio' || this.currentGameId === 'zombie-tag' || this.currentGameId === 'football-chaos') this.bindTiltPad();
+    if (this.currentGameId === 'sumatorio' || this.currentGameId === 'zombie-tag' || this.currentGameId === 'football-chaos' || this.currentGameId === 'snowboard-crash') this.bindTiltPad();
     if (this.currentGameId === 'karakuli') this.bindDrawPad();
   }
 
@@ -441,6 +441,12 @@ export class PhoneApp {
         break;
       case 'use-item':
         this.sendGameInput({ kind: 'button' });
+        break;
+      case 'jump':
+        this.sendGameInput({ kind: 'button' });
+        break;
+      case 'rate':
+        if (id !== null) this.sendGameInput({ kind: 'select', index: Number(id) });
         break;
       case 'rematch':
         this.send('lobby-action', { action: 'rematch' });

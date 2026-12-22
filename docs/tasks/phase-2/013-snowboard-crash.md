@@ -1,7 +1,7 @@
 # 013 — «Сноуборд-краш»
 
-Status: todo
-Owner: unassigned
+Status: done
+Owner: agent-main
 Milestone: Фаза 2
 Depends on: 005
 Model: opencode-go/deepseek-v4-pro
@@ -20,8 +20,13 @@ Links: docs/DESIGN.md §7.3
 - [ ] conformance-тест + свои тесты (спуск/падение/оценка)
 
 ## Прогресс / Handoff
+- 2026-12-23 agent-main: `games/snowboard-crash` (index+schema+meta+logic). По очереди спуск (60–90 с): наклон рулит, тап прыгает, препятствия-снеговики, рэгдолл при падении (crash), зрительская оценка 1–5 даёт бонус. Ввод tilt/кнопка + геймпад; 3D-сцена (склон, райдер, снеговики). Игра — отдельный чанк.
 
 ## Проверки
+- `check:contract` — зелёный (conformance покрывает snowboard-crash)
+- тесты `games/snowboard-crash` — 6 зелёных (спуск/прыжок/препятствие/оценка/ротация)
+- `npm run check` — 77 зелёных
+- `npm run build` — зелёный (snowboard-crash — отдельный чанк)
 
 ## Блокеры
 - —
