@@ -10,6 +10,7 @@ import { meta as racingChaosMeta } from './racing-chaos/meta';
 import { meta as snowboardCrashMeta } from './snowboard-crash/meta';
 import { meta as charadesMeta } from './charades/meta';
 import { meta as hotBombMeta } from './hot-bomb/meta';
+import { meta as towerMeta } from './tower/meta';
 
 /**
  * Точка входа игры в ростер (§8.5). `meta` — статическая сводка для фильтра
@@ -31,6 +32,7 @@ export const games = {
   'snowboard-crash': { load: () => import('./snowboard-crash'), meta: snowboardCrashMeta },
   charades: { load: () => import('./charades'), meta: charadesMeta },
   'hot-bomb': { load: () => import('./hot-bomb'), meta: hotBombMeta },
+  tower: { load: () => import('./tower'), meta: towerMeta },
 } satisfies Record<string, GameEntry>;
 
 export type GameId = keyof typeof games;

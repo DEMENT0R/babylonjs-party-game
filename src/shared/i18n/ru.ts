@@ -159,6 +159,11 @@ export const ru: Record<string, string> = {
   'game.hot-bomb.waiting': 'Бомба у другого…',
   'game.hot-bomb.out': 'Ты выбыл',
 
+  // Башня
+  'game.tower.title': 'Башня',
+  'game.tower.tap': 'Поставить блок',
+  'game.tower.waiting': 'Ход другого…',
+
   // Ошибки
   'error.badProtocol': 'Несовместимая версия протокола',
   'error.invalidMessage': 'Некорректное сообщение',

@@ -1,7 +1,7 @@
 # 017 — «Башня»
 
-Status: todo
-Owner: unassigned
+Status: done
+Owner: agent-main
 Milestone: Фаза 3
 Depends on: 002
 Model: opencode-go/deepseek-v4-pro
@@ -19,8 +19,13 @@ Links: docs/DESIGN.md §7.3
 - [ ] conformance-тест + свои тесты (тайминг/крен/обрушение)
 
 ## Прогресс / Handoff
+- 2026-12-23 agent-main: `games/tower` (index+schema+meta+logic). Ползунок-тайминг: тап ставит блок со смещением, крен накапливается, перекос → комичное обрушение; 90 с, очки за блоки. Ввод кнопка + геймпад; 3D-сцена (стопка блоков, ползунок). Игра — отдельный чанк.
 
 ## Проверки
+- `check:contract` — зелёный (conformance покрывает tower)
+- тесты `games/tower` — 4 зелёных (блок/ход/ползунок/крен-обрушение)
+- `npm run check` — 93 зелёных
+- `npm run build` — зелёный (tower — отдельный чанк)
 
 ## Блокеры
 - —

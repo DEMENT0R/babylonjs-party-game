@@ -457,6 +457,9 @@ export class PhoneApp {
       case 'throw-bomb':
         this.sendGameInput({ kind: 'button' });
         break;
+      case 'tower-tap':
+        this.sendGameInput({ kind: 'button' });
+        break;
       case 'rematch':
         this.send('lobby-action', { action: 'rematch' });
         break;
