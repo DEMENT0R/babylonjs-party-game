@@ -1,7 +1,7 @@
 # 001 — Каркас проекта
 
-Status: todo
-Owner: unassigned
+Status: done
+Owner: agent-main
 Milestone: Фаза 1 MVP
 Depends on: —
 Model: opencode-go/deepseek-v4.1-flash
@@ -21,11 +21,13 @@ Links: docs/DESIGN.md §4, §5, §6.6, §8.5
 - [ ] экран «Что нового» в host: версия + человекочитаемый список изменений из `CHANGELOG.md` (§6.6)
 
 ## Прогресс / Handoff
-- —
+- 2026-12-23 agent-main: каркас готов — Vite+TS+Babylon, структура §8.5, i18n RU, base-path Pages, сигналинг PeerJS + 2 DataChannel-канала, сцена-заглушка, QR+код, экран «Что нового», CI→Pages.
 
 ## Проверки
-- `npm run build` — —
-- смоук join (2 устройства) — —
+- `npm run typecheck` — зелёный
+- `npm run build` — зелёный (host 5.0 MB, play 4.0 kB)
+- `npm run dev` smoke — index/play отвечают 200 под base-path `/babylonjs-party-game/`
+- смоук join (2 устройства) — не прогнан: требует двух реальных WebRTC-пиров; end-to-end закрывается в 003
 
 ## Блокеры
 - —
