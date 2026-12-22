@@ -1,7 +1,7 @@
 # 002 — Ядро и контракт
 
-Status: todo
-Owner: unassigned
+Status: done
+Owner: agent-main
 Milestone: Фаза 1 MVP
 Depends on: 001
 Model: opencode-go/deepseek-v4-pro
@@ -19,11 +19,13 @@ Links: docs/DESIGN.md §5.3, §8
 - [ ] ESLint-границы `import/no-restricted-paths`
 
 ## Прогресс / Handoff
-- —
+- 2026-12-23 agent-main: контракт `MiniGame`/`GameContext`, стейт-машина `Session` (lobby→loading→running→results→lobby), фикс. шаг + снапшоты, `Router` с валидацией по `gameId`, реестр с lazy `import()`, conformance-харнесс и границы `import/no-restricted-paths`.
 
 ## Проверки
-- `check:boundaries` — —
-- `check:contract` — —
+- `check:boundaries` — зелёный (eslint src)
+- `check:contract` — зелёный (conformance)
+- тесты router/session — 13 зелёных
+- `npm run typecheck` — зелёный
 
 ## Блокеры
 - —
