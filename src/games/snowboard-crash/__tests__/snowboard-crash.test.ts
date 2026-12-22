@@ -34,6 +34,18 @@ describe('SnowboardLogic', () => {
     expect(logic.getBroadcast().phase).toBe('rating');
   });
 
+  it('авария включает slow-mo (движок B) и откладывает конец заезда', () => {
+    const logic = new SnowboardLogic([p1, p2], rng, { slopeLength: 20, obstacleCount: 1, descentSpeed: 5 });
+    for (let i = 0; i < 60 * 3 && !logic.getBroadcast().rider!.crashed; i++) logic.tick(DT);
+    expect(logic.getBroadcast().rider!.crashed).toBe(true);
+    expect(logic.getBroadcast().slowMoActive).toBe(true);
+    // сразу после аварии фаза ещё «riding» — рэгдолл-момент тянется в slow-mo
+    expect(logic.getBroadcast().phase).toBe('riding');
+    for (let i = 0; i < 60 * 4 && logic.getBroadcast().phase === 'riding'; i++) logic.tick(DT);
+    expect(logic.getBroadcast().phase).toBe('rating');
+    expect(logic.getBroadcast().slowMoActive).toBe(false);
+  });
+
   it('прыжок через препятствие даёт очки', () => {
     const logic = new SnowboardLogic([p1, p2], rng, { slopeLength: 20, obstacleCount: 1, descentSpeed: 5 });
     // препятствие ~11.5; прыгаем на ~11

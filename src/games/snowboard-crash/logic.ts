@@ -50,6 +50,7 @@ export interface SnowboardConfig {
   pointsPerJump: number;
   ratingTimeSec: number;
   pointsPerRating: number;
+  crashSlowMoSec: number;
 }
 
 const DEFAULT_CONFIG: SnowboardConfig = {
@@ -65,6 +66,7 @@ const DEFAULT_CONFIG: SnowboardConfig = {
   pointsPerJump: 2,
   ratingTimeSec: 6,
   pointsPerRating: 1,
+  crashSlowMoSec: 1.0,
 };
 
 interface Rider {
@@ -94,6 +96,7 @@ export class SnowboardLogic {
   private timer = 0;
   private steerInput = 0;
   private slowMo = createSlowMo();
+  private crashTimer = 0;
   private _finished = false;
 
   constructor(players: PlayerRef[], rng: () => number, config: Partial<SnowboardConfig> = {}) {
@@ -152,10 +155,19 @@ export class SnowboardLogic {
   }
 
   tick(dt: number): void {
-    tickSlowMo(this.slowMo, dt);
-    this.timer -= dt;
+    const scale = tickSlowMo(this.slowMo, dt);
+    const simDt = dt * scale;
+    this.timer -= simDt;
     if (this.phase === 'riding') {
-      this.tickRiding(dt);
+      if (this.crashTimer > 0) {
+        this.crashTimer -= simDt;
+        if (this.crashTimer <= 0) {
+          this.crashTimer = 0;
+          this.endRun();
+        }
+      } else {
+        this.tickRiding(simDt);
+      }
     } else if (this.phase === 'rating') {
       if (this.timer <= 0) this.finishRating();
     }
@@ -197,6 +209,7 @@ export class SnowboardLogic {
     this.ratings.clear();
     this.ratingAvg = null;
     this.steerInput = 0;
+    this.crashTimer = 0;
     this.nextObstacle = 0;
     this.obstacles = this.genObstacles();
     const id = this.riderId;
@@ -236,14 +249,13 @@ export class SnowboardLogic {
         this.scores[r.id] = (this.scores[r.id] ?? 0) + this.config.pointsPerJump;
       } else if (Math.abs(r.x - o.x) < this.config.obstacleHalfWidth) {
         r.crashed = true;
-        triggerSlowMo(this.slowMo, 1.0);
+        triggerSlowMo(this.slowMo, this.config.crashSlowMoSec);
+        this.crashTimer = this.config.crashSlowMoSec;
       }
       this.nextObstacle++;
     }
 
-    if (r.crashed) {
-      this.endRun();
-    } else if (r.distance >= this.config.slopeLength) {
+    if (!r.crashed && r.distance >= this.config.slopeLength) {
       this.endRun();
     }
   }
