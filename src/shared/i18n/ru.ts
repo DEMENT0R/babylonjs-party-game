@@ -128,6 +128,13 @@ export const ru: Record<string, string> = {
   'game.football-chaos.hint': 'Толкай мяч в ворота!',
   'game.football-chaos.score': 'Голы: {n}',
 
+  // Гонки-хаос
+  'game.racing-chaos.title': 'Гонки-хаос',
+  'game.racing-chaos.hint': 'Машина едет сама — жми предмет!',
+  'game.racing-chaos.item': 'Предмет',
+  'game.racing-chaos.lap': 'Круг {n}',
+  'game.racing-chaos.score': 'Очки: {n}',
+
   // Ошибки
   'error.badProtocol': 'Несовместимая версия протокола',
   'error.invalidMessage': 'Некорректное сообщение',

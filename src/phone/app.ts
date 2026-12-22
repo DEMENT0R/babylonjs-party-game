@@ -439,6 +439,9 @@ export class PhoneApp {
       case 'clear':
         this.sendGameInput({ kind: 'clear' });
         break;
+      case 'use-item':
+        this.sendGameInput({ kind: 'button' });
+        break;
       case 'rematch':
         this.send('lobby-action', { action: 'rematch' });
         break;

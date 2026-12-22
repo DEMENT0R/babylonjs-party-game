@@ -1,7 +1,7 @@
 # 012 — «Гонки-хаос»
 
-Status: todo
-Owner: unassigned
+Status: done
+Owner: agent-main
 Milestone: Фаза 2
 Depends on: 005
 Model: opencode-go/deepseek-v4-pro
@@ -19,8 +19,13 @@ Links: docs/DESIGN.md §7.3
 - [ ] conformance-тест + свои тесты (круги/предметы/rubber-banding)
 
 ## Прогресс / Handoff
+- 2026-12-23 agent-main: `games/racing-chaos` (index+schema+meta+logic). Кольцевая трасса (1D-петля), автогаз, одна кнопка «предмет» (буст + кулдаун), rubber-banding, случайные события (курица замедляет / трамплин ускоряет), 2–3 круга, очки по местам. Ввод: кнопка на телефоне + геймпад. Игра — отдельный чанк.
 
 ## Проверки
+- `check:contract` — зелёный (conformance покрывает racing-chaos)
+- тесты `games/racing-chaos` — 5 зелёных (автогаз/предмет/круг/очки/детерминизм)
+- `npm run check` — 71 зелёный
+- `npm run build` — зелёный (racing-chaos — отдельный чанк)
 
 ## Блокеры
 - —

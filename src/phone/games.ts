@@ -4,6 +4,7 @@ import type { PravdaBroadcast, PravdaPrivate } from '@/games/pravda-ili-lazha/lo
 import type { KarakuliBroadcast, KarakuliPrivate } from '@/games/karakuli/logic';
 import type { ZombieBroadcast, ZombiePrivate } from '@/games/zombie-tag/logic';
 import type { FootballPrivate } from '@/games/football-chaos/logic';
+import type { RacingPrivate } from '@/games/racing-chaos/logic';
 import { renderStrokesSvg } from '@/shared/svg';
 import { escapeHtml } from '@/shared/dom';
 import { t } from '@/core/i18n';
@@ -34,6 +35,8 @@ export function renderGameUi(
       return renderZombie(broadcast as ZombieBroadcast, privateState as ZombiePrivate);
     case 'football-chaos':
       return renderFootball(privateState as FootballPrivate);
+    case 'racing-chaos':
+      return renderRacing(privateState as RacingPrivate);
     default:
       return `<p class="muted">${t('phone.waiting')}</p>`;
   }
@@ -199,4 +202,13 @@ function renderFootball(p: FootballPrivate): string {
   return `<p class="muted">${t('game.football-chaos.hint')}</p>
     <div id="tilt-pad" class="tilt-pad"><div id="tilt-dot" class="tilt-dot"></div></div>
     <p class="muted">${t('game.football-chaos.score', { n: p.score })}</p>`;
+}
+
+function renderRacing(p: RacingPrivate): string {
+  if (p.phase === 'finished') {
+    return `<h2>${t('host.lobby.results.title')}</h2><p class="muted">${t('phone.waiting')}</p>`;
+  }
+  return `<p class="muted">${t('game.racing-chaos.hint')}</p>
+    <button class="btn full" data-act="use-item">${t('game.racing-chaos.item')}</button>
+    <p class="muted">${t('game.racing-chaos.lap', { n: p.lap + 1 })} · ${t('game.racing-chaos.score', { n: p.score })}</p>`;
 }
