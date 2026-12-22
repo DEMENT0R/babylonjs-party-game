@@ -21,6 +21,11 @@ module.exports = {
   parserOptions: { ecmaVersion: 2022, sourceType: 'module' },
   plugins: ['@typescript-eslint', 'import'],
   extends: ['eslint:recommended'],
+  settings: {
+    'import/resolver': {
+      typescript: { project: './tsconfig.json' },
+    },
+  },
   rules: {
     // tsc (noUnusedLocals/Parameters) — единый источник правды по неиспользуемым.
     'no-unused-vars': 'off',

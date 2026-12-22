@@ -82,6 +82,7 @@ export function makeFakeGame(opts: FakeGameOptions = {}): FakeGameHarness {
       }
       return { kind: 'button', payload };
     },
+    sample: { kind: 'button', value: 1 },
   };
 
   const mod: GameModule = { default: game, schema };

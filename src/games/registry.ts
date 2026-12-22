@@ -1,5 +1,6 @@
 import type { GameModule } from '@/core/contracts/schema';
 import type { GameMeta } from '@/core/contracts/types';
+import { meta as dobivashkaMeta } from './dobivashka/meta';
 
 /**
  * Точка входа игры в ростер (§8.5). `meta` — статическая сводка для фильтра
@@ -10,6 +11,8 @@ export interface GameEntry {
   meta: GameMeta;
 }
 
-export const games = {} satisfies Record<string, GameEntry>;
+export const games = {
+  dobivashka: { load: () => import('./dobivashka'), meta: dobivashkaMeta },
+} satisfies Record<string, GameEntry>;
 
 export type GameId = keyof typeof games;

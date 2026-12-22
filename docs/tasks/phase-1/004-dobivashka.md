@@ -1,7 +1,7 @@
 # 004 — «Добивашка»
 
-Status: todo
-Owner: unassigned
+Status: done
+Owner: agent-main
 Milestone: Фаза 1 MVP
 Depends on: 002
 Model: opencode-go/deepseek-v4-pro
@@ -18,11 +18,13 @@ Links: docs/DESIGN.md §7.3
 - [ ] conformance-тест + свои тесты логики раундов
 
 ## Прогресс / Handoff
-- —
+- 2026-12-23 agent-main: `games/dobivashka` (index+schema+meta+logic). Флоу: подсказка на ТВ → ответы на телефоне (private) → перемешанные ответы (broadcast без авторов) → голосование → очки за голоса, 3 раунда. Телефонный UI добавлен; игра — отдельный чанк (lazy import).
 
 ## Проверки
-- `check:contract` — —
-- тесты `games/dobivashka` — —
+- `check:contract` — зелёный (conformance покрывает dobivashka)
+- тесты `games/dobivashka` — 6 зелёных (скрытая инфа/голосование/очки/раунды)
+- `npm run check` — 30 зелёных
+- `npm run build` — зелёный (dobivashka — отдельный чанк)
 
 ## Блокеры
 - —

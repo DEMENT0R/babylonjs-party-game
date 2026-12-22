@@ -45,9 +45,10 @@ describe('conformance: контракт MiniGame', () => {
       expect(meta.minPlayers).toBeLessThanOrEqual(meta.maxPlayers);
       expect(meta.durationSec).toBeGreaterThan(0);
 
-      // схема принимает/отклоняет осознанно
-      const sample = mod.schema.parseInput({ kind: 'button', payload: {} });
+      // схема принимает образец и отклоняет мусор
+      const sample = mod.schema.parseInput(mod.schema.sample);
       expect(sample).toBeDefined();
+      expect(() => mod.schema.parseInput({ nope: true })).toThrow();
 
       // broadcast/private — сериализуемы (§5.2)
       expect(jsonRoundtrip(mod.default.getBroadcastState())).toBeDefined();

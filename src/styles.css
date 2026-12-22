@@ -431,3 +431,19 @@ body {
   font-size: 16px;
   color: var(--muted);
 }
+
+.answers-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.answers-list li {
+  background: #ffffff0d;
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 15px;
+}

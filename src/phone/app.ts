@@ -5,6 +5,7 @@ import { isEnvelope, makeEnvelope } from '@/shared/protocol';
 import type { LobbyState } from '@/shared/lobby';
 import { isRecord } from '@/shared/validate';
 import { escapeHtml } from '@/shared/dom';
+import { renderGameUi } from './games';
 import { t } from '@/core/i18n';
 
 const AVATARS = ['🦊', '🐸', '🐙', '🦄', '🐼', '🤖', '👽', '🐯', '🐨', '🦖', '🐳', '🍄'];
@@ -49,6 +50,8 @@ export class PhoneApp {
   private roomCode = '';
   private selectedAvatar = AVATARS[0];
   private lobby: LobbyState | null = null;
+  private broadcastState: unknown = null;
+  private privateState: unknown = null;
 
   constructor(private readonly root: HTMLElement) {}
 
@@ -60,6 +63,9 @@ export class PhoneApp {
       return;
     }
     this.roomCode = code;
+    this.root.addEventListener('click', this.onClick);
+    this.root.addEventListener('keydown', this.onKeyDown);
+
     const identity = loadIdentity();
     if (identity) {
       this.selectedAvatar = identity.avatar;
@@ -88,6 +94,10 @@ export class PhoneApp {
     this.conn?.sendReliable(makeEnvelope(kind, payload));
   }
 
+  private sendGameInput(payload: unknown): void {
+    this.conn?.sendReliable(makeEnvelope('game-input', payload, this.currentGameId ?? undefined));
+  }
+
   private handleMessage(msg: unknown): void {
     if (!isEnvelope(msg)) return;
     switch (msg.kind) {
@@ -102,9 +112,15 @@ export class PhoneApp {
         break;
       case 'game-end':
         this.currentGameId = null;
+        this.broadcastState = null;
+        this.privateState = null;
         break;
       case 'game-broadcast':
+        this.broadcastState = msg.payload;
+        this.renderGame();
+        break;
       case 'game-private':
+        this.privateState = msg.payload;
         this.renderGame();
         break;
       case 'error':
@@ -132,6 +148,10 @@ export class PhoneApp {
     this.renderGame();
   }
 
+  private nameOf(playerId: string): string {
+    return this.lobby?.players.find((p) => p.id === playerId)?.name ?? playerId;
+  }
+
   // ── Рендер ──────────────────────────────────────────────────────────────
 
   private renderNoRoom(): void {
@@ -156,21 +176,6 @@ export class PhoneApp {
 
     const input = this.root.querySelector<HTMLInputElement>('#name-input');
     const btn = this.root.querySelector<HTMLButtonElement>('#join-btn');
-    input?.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') btn?.click();
-    });
-
-    for (const option of this.root.querySelectorAll<HTMLButtonElement>('.avatar-option')) {
-      option.addEventListener('click', () => {
-        const avatar = option.dataset['avatar'];
-        if (!avatar) return;
-        this.selectedAvatar = avatar;
-        for (const el of this.root.querySelectorAll<HTMLButtonElement>('.avatar-option')) {
-          el.classList.toggle('selected', el.dataset['avatar'] === avatar);
-        }
-      });
-    }
-
     btn?.addEventListener('click', () => {
       const name = (input?.value ?? '').trim();
       if (!name) return;
@@ -256,12 +261,12 @@ export class PhoneApp {
   }
 
   private renderGame(): void {
-    const title = this.currentGameId ? this.titleOf(this.currentGameId) : t('app.name');
+    if (!this.currentGameId) return;
+    const title = this.titleOf(this.currentGameId);
+    const ui = renderGameUi(this.currentGameId, this.broadcastState, this.privateState, (id) => this.nameOf(id));
     this.root.innerHTML = `<div class="phone-wrap"><div class="phone-card">
-      <h2>${escapeHtml(title)}</h2>
-      <p class="muted">${t('phone.waiting')}</p>
+      <h2>${escapeHtml(title)}</h2>${ui}
     </div></div>`;
-    this.bindActions();
   }
 
   private titleOf(gameId: string | null): string {
@@ -269,29 +274,60 @@ export class PhoneApp {
     return t(`game.${gameId}.title`);
   }
 
-  private bindActions(): void {
-    this.root.addEventListener('click', (ev) => {
-      const el = (ev.target as HTMLElement).closest<HTMLElement>('[data-act]');
-      if (!el) return;
-      const act = el.getAttribute('data-act');
-      const id = el.getAttribute('data-id');
-      switch (act) {
-        case 'vote':
-          if (id) this.send('lobby-action', { action: 'vote', gameId: id });
-          break;
-        case 'abstain':
-          this.send('lobby-action', { action: 'abstain' });
-          break;
-        case 'start':
-          this.send('lobby-action', { action: 'start' });
-          break;
-        case 'skip':
-          this.send('lobby-action', { action: 'skip' });
-          break;
-        default:
-          break;
+  // ── Действия ────────────────────────────────────────────────────────────
+
+  private readonly onClick = (ev: MouseEvent): void => {
+    const avatarEl = (ev.target as HTMLElement).closest<HTMLElement>('[data-avatar]');
+    if (avatarEl?.dataset['avatar']) {
+      this.selectedAvatar = avatarEl.dataset['avatar'];
+      for (const o of this.root.querySelectorAll<HTMLButtonElement>('.avatar-option')) {
+        o.classList.toggle('selected', o.dataset['avatar'] === this.selectedAvatar);
       }
-    });
+      return;
+    }
+    const el = (ev.target as HTMLElement).closest<HTMLElement>('[data-act]');
+    if (!el) return;
+    const act = el.getAttribute('data-act');
+    const id = el.getAttribute('data-id');
+    switch (act) {
+      case 'vote':
+        if (id) this.send('lobby-action', { action: 'vote', gameId: id });
+        break;
+      case 'abstain':
+        this.send('lobby-action', { action: 'abstain' });
+        break;
+      case 'start':
+        this.send('lobby-action', { action: 'start' });
+        break;
+      case 'skip':
+        this.send('lobby-action', { action: 'skip' });
+        break;
+      case 'submit-answer':
+        this.submitAnswer();
+        break;
+      case 'vote-answer':
+        if (id !== null) this.sendGameInput({ kind: 'select', index: Number(id) });
+        break;
+      default:
+        break;
+    }
+  };
+
+  private readonly onKeyDown = (ev: KeyboardEvent): void => {
+    if (ev.key !== 'Enter') return;
+    const target = ev.target as HTMLElement;
+    if (target instanceof HTMLInputElement) {
+      if (target.id === 'name-input') this.root.querySelector<HTMLButtonElement>('#join-btn')?.click();
+      if (target.id === 'answer-input') this.submitAnswer();
+    }
+  };
+
+  private submitAnswer(): void {
+    const input = this.root.querySelector<HTMLInputElement>('#answer-input');
+    const text = (input?.value ?? '').trim();
+    if (!text) return;
+    this.sendGameInput({ kind: 'text', text });
+    if (input) input.disabled = true;
   }
 
   private renderError(message: string): void {
