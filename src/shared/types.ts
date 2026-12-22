@@ -11,3 +11,14 @@ export interface PlayerRef {
 export type ScoreMap = Record<PlayerId, number>;
 
 export type InputCapability = 'phone' | 'gamepad' | 'canvas';
+
+/** Точка штриха рисунка (координаты в нормализованном диапазоне 0..1). */
+export interface StrokePoint {
+  x: number;
+  y: number;
+}
+
+/** Штрих (полилиния) — единица canvas-ввода «Каракулей». */
+export interface Stroke {
+  points: StrokePoint[];
+}

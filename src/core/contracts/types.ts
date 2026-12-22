@@ -1,6 +1,6 @@
 import type { InputCapability, PlayerId, ScoreMap } from '@/shared/types';
 
-export type GameInputKind = 'button' | 'tilt' | 'text' | 'select' | 'gamepad';
+export type GameInputKind = 'button' | 'tilt' | 'text' | 'select' | 'gamepad' | 'stroke' | 'clear';
 
 /** Входное событие после валидации схемой игры. */
 export interface PlayerInput {

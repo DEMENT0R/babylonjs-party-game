@@ -52,6 +52,7 @@ export class PhoneApp {
   private lobby: LobbyState | null = null;
   private broadcastState: unknown = null;
   private privateState: unknown = null;
+  private lastRenderKey = '';
 
   constructor(private readonly root: HTMLElement) {}
 
@@ -118,6 +119,7 @@ export class PhoneApp {
         this.currentGameId = null;
         this.broadcastState = null;
         this.privateState = null;
+        this.lastRenderKey = '';
         break;
       case 'game-broadcast':
         this.broadcastState = msg.payload;
@@ -149,6 +151,7 @@ export class PhoneApp {
 
   private handleGameStart(payload: unknown): void {
     this.currentGameId = isRecord(payload) && typeof payload['gameId'] === 'string' ? payload['gameId'] : null;
+    this.lastRenderKey = '';
     this.renderGame();
   }
 
@@ -266,6 +269,11 @@ export class PhoneApp {
 
   private renderGame(): void {
     if (!this.currentGameId) return;
+    // Снапшоты приходят 20 Гц; перерисовываем только при изменении состояния,
+    // иначе ввод (текст/рисование) стирается между снапшотами.
+    const key = `${this.currentGameId}\u0000${JSON.stringify(this.broadcastState)}\u0000${JSON.stringify(this.privateState)}`;
+    if (key === this.lastRenderKey) return;
+    this.lastRenderKey = key;
     const title = this.titleOf(this.currentGameId);
     const ui = renderGameUi(this.currentGameId, this.broadcastState, this.privateState, (id) => this.nameOf(id));
     this.root.innerHTML = `<div class="phone-wrap"><div class="phone-card">
@@ -276,6 +284,7 @@ export class PhoneApp {
 
   private bindGameControls(): void {
     if (this.currentGameId === 'sumatorio') this.bindTiltPad();
+    if (this.currentGameId === 'karakuli') this.bindDrawPad();
   }
 
   private bindTiltPad(): void {
@@ -318,6 +327,51 @@ export class PhoneApp {
     pad.addEventListener('pointercancel', release);
   }
 
+  private bindDrawPad(): void {
+    const svg = this.root.querySelector<SVGSVGElement>('#draw-pad');
+    if (!svg) return;
+    const NS = 'http://www.w3.org/2000/svg';
+    let points: Array<{ x: number; y: number }> = [];
+    let poly: SVGPolylineElement | null = null;
+
+    const toPoint = (ev: PointerEvent): { x: number; y: number } => {
+      const rect = svg.getBoundingClientRect();
+      const x = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
+      const y = Math.max(0, Math.min(1, (ev.clientY - rect.top) / rect.height));
+      return { x, y };
+    };
+
+    const down = (ev: PointerEvent): void => {
+      svg.setPointerCapture(ev.pointerId);
+      points = [toPoint(ev)];
+      poly = document.createElementNS(NS, 'polyline');
+      poly.setAttribute('fill', 'none');
+      poly.setAttribute('stroke', '#f28c38');
+      poly.setAttribute('stroke-width', '3');
+      poly.setAttribute('stroke-linecap', 'round');
+      poly.setAttribute('stroke-linejoin', 'round');
+      poly.setAttribute('vector-effect', 'non-scaling-stroke');
+      svg.appendChild(poly);
+    };
+    const move = (ev: PointerEvent): void => {
+      if (points.length === 0 || !poly) return;
+      points.push(toPoint(ev));
+      poly.setAttribute('points', points.map((p) => `${p.x},${p.y}`).join(' '));
+    };
+    const up = (): void => {
+      if (points.length >= 2) {
+        this.sendGameInput({ kind: 'stroke', points });
+      }
+      points = [];
+      poly = null;
+    };
+
+    svg.addEventListener('pointerdown', down);
+    svg.addEventListener('pointermove', move);
+    svg.addEventListener('pointerup', up);
+    svg.addEventListener('pointercancel', up);
+  }
+
   private titleOf(gameId: string | null): string {
     if (!gameId) return t('app.name');
     return t(`game.${gameId}.title`);
@@ -357,6 +411,15 @@ export class PhoneApp {
       case 'vote-answer':
         if (id !== null) this.sendGameInput({ kind: 'select', index: Number(id) });
         break;
+      case 'submit-guess':
+        this.submitGuess();
+        break;
+      case 'clear':
+        this.sendGameInput({ kind: 'clear' });
+        break;
+      case 'rematch':
+        this.send('lobby-action', { action: 'rematch' });
+        break;
       default:
         break;
     }
@@ -368,6 +431,7 @@ export class PhoneApp {
     if (target instanceof HTMLInputElement) {
       if (target.id === 'name-input') this.root.querySelector<HTMLButtonElement>('#join-btn')?.click();
       if (target.id === 'answer-input') this.submitAnswer();
+      if (target.id === 'guess-input') this.submitGuess();
     }
   };
 
@@ -377,6 +441,14 @@ export class PhoneApp {
     if (!text) return;
     this.sendGameInput({ kind: 'text', text });
     if (input) input.disabled = true;
+  }
+
+  private submitGuess(): void {
+    const input = this.root.querySelector<HTMLInputElement>('#guess-input');
+    const text = (input?.value ?? '').trim();
+    if (!text) return;
+    this.sendGameInput({ kind: 'text', text });
+    if (input) input.value = '';
   }
 
   private renderError(message: string): void {

@@ -81,6 +81,40 @@ export const ru: Record<string, string> = {
   'game.sumatorio.out': 'Ты выбыл',
   'game.sumatorio.score': 'Очки: {n}',
 
+  // Правда-или-лажа
+  'game.pravda-ili-lazha.title': 'Правда-или-лажа',
+  'game.pravda-ili-lazha.writeFake': 'Придумай правдоподобный ответ',
+  'game.pravda-ili-lazha.fakeHint': 'Заполни пропуск так, чтобы все поверили',
+  'game.pravda-ili-lazha.fakePlaceholder': 'Правдоподобная лажа…',
+  'game.pravda-ili-lazha.fakeWaiting': 'Ждём остальных…',
+  'game.pravda-ili-lazha.pick': 'Где настоящий ответ?',
+  'game.pravda-ili-lazha.reveal': 'Настоящий ответ',
+  'game.pravda-ili-lazha.correct': 'Верно! +{n}',
+  'game.pravda-ili-lazha.wrong': 'Мимо',
+  'game.pravda-ili-lazha.deceived': 'Твой фейк обманул: {n}',
+  'game.pravda-ili-lazha.yourFake': 'Твой фейк: {text}',
+
+  // Каракули
+  'game.karakuli.title': 'Каракули',
+  'game.karakuli.word': 'Твоё слово: {word}',
+  'game.karakuli.drawHint': 'Рисуй, остальные угадывают',
+  'game.karakuli.clear': 'Стереть',
+  'game.karakuli.guess': 'Что это?',
+  'game.karakuli.guessPlaceholder': 'Догадка…',
+  'game.karakuli.sendGuess': 'Отправить',
+  'game.karakuli.watching': 'Смотри на экран и угадывай',
+  'game.karakuli.reveal': 'Это было: {word}',
+  'game.karakuli.youGuessed': 'Угадал!',
+
+  // Финал
+  'host.finale.title': 'Финал',
+  'host.finale.podium': 'Подиум',
+  'host.finale.finish': 'Завершить сессию',
+  'host.finale.rematch': 'Реванш',
+  'phone.finale.title': 'Финал',
+  'phone.finale.yourPlace': 'Твоё место: {n}',
+  'phone.finale.rematch': 'Реванш',
+
   // Ошибки
   'error.badProtocol': 'Несовместимая версия протокола',
   'error.invalidMessage': 'Некорректное сообщение',

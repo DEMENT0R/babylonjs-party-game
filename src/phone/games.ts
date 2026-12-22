@@ -1,5 +1,8 @@
 import type { DobivashkaBroadcast, DobivashkaPrivate } from '@/games/dobivashka/logic';
 import type { SumatorioPrivate } from '@/games/sumatorio/logic';
+import type { PravdaBroadcast, PravdaPrivate } from '@/games/pravda-ili-lazha/logic';
+import type { KarakuliBroadcast, KarakuliPrivate } from '@/games/karakuli/logic';
+import { renderStrokesSvg } from '@/shared/svg';
 import { escapeHtml } from '@/shared/dom';
 import { t } from '@/core/i18n';
 
@@ -21,6 +24,10 @@ export function renderGameUi(
       return renderDobivashka(broadcast as DobivashkaBroadcast, privateState as DobivashkaPrivate, nameOf);
     case 'sumatorio':
       return renderSumatorio(privateState as SumatorioPrivate);
+    case 'pravda-ili-lazha':
+      return renderPravda(broadcast as PravdaBroadcast, privateState as PravdaPrivate, nameOf);
+    case 'karakuli':
+      return renderKarakuli(broadcast as KarakuliBroadcast, privateState as KarakuliPrivate, nameOf);
     default:
       return `<p class="muted">${t('phone.waiting')}</p>`;
   }
@@ -92,4 +99,78 @@ function renderRoundResults(b: DobivashkaBroadcast, nameOf: NameOf): string {
     .join('');
   return `<h2>${t('host.lobby.results.title')}</h2><ul class="standings">${rows}</ul>
     <p class="muted">${t('phone.waiting')}</p>`;
+}
+
+function standingsRows(scores: Record<string, number>, nameOf: NameOf): string {
+  return Object.entries(scores)
+    .sort(([, a], [, c]) => c - a)
+    .map(
+      ([id, s]) =>
+        `<li><span>${escapeHtml(nameOf(id))}</span><span class="spacer"></span><span class="score">${s}</span></li>`,
+    )
+    .join('');
+}
+
+function renderPravda(b: PravdaBroadcast, p: PravdaPrivate, nameOf: NameOf): string {
+  switch (p.phase) {
+    case 'answering':
+      if (p.hasAnswered) {
+        return `<p>${t('game.pravda-ili-lazha.yourFake', { text: escapeHtml(p.myFake ?? '') })}</p>
+          <p class="muted">${t('game.pravda-ili-lazha.fakeWaiting')}</p>`;
+      }
+      return `<p class="muted">${t('game.pravda-ili-lazha.writeFake')}</p>
+        <p class="muted">${t('game.pravda-ili-lazha.fakeHint')}</p>
+        <input id="answer-input" type="text" maxlength="140" placeholder="${t('game.pravda-ili-lazha.fakePlaceholder')}" autocomplete="off" />
+        <button class="btn full" data-act="submit-answer">${t('game.dobivashka.submit')}</button>`;
+    case 'guessing': {
+      const buttons = b.options
+        .map((o, i) => {
+          if (i === p.myFakeIndex) {
+            return `<button class="vote-btn" disabled>${escapeHtml(o)} <em>(твой)</em></button>`;
+          }
+          const selected = i === p.myChoice;
+          return `<button class="vote-btn${selected ? ' selected' : ''}" data-act="vote-answer" data-id="${i}">${escapeHtml(o)}</button>`;
+        })
+        .join('');
+      return `<h2>${t('game.pravda-ili-lazha.pick')}</h2><div class="vote-list">${buttons}</div>`;
+    }
+    case 'reveal':
+    case 'results': {
+      const correct = p.myChoice !== null && p.myChoice === b.correctIndex;
+      const status = p.hasChosen
+        ? correct
+          ? t('game.pravda-ili-lazha.correct', { n: p.myGain })
+          : t('game.pravda-ili-lazha.wrong')
+        : t('phone.waiting');
+      const deceived = p.deceivedByMine > 0 ? `<p class="muted">${t('game.pravda-ili-lazha.deceived', { n: p.deceivedByMine })}</p>` : '';
+      return `<h2>${t('game.pravda-ili-lazha.reveal')}</h2>
+        <p><strong>${escapeHtml(b.answer ?? '')}</strong></p>
+        <p>${status}</p>${deceived}
+        <ul class="standings">${standingsRows(b.scores, nameOf)}</ul>`;
+    }
+  }
+}
+
+function renderKarakuli(b: KarakuliBroadcast, p: KarakuliPrivate, nameOf: NameOf): string {
+  if (p.isArtist) {
+    if (p.phase === 'drawing') {
+      return `<p>${t('game.karakuli.word', { word: escapeHtml(p.word ?? '') })}</p>
+        <p class="muted">${t('game.karakuli.drawHint')}</p>
+        <div class="draw-board"><svg id="draw-pad" viewBox="0 0 1 1">${renderStrokesSvg(b.strokes)}</svg></div>
+        <button class="btn secondary" data-act="clear">${t('game.karakuli.clear')}</button>`;
+    }
+    return `<h2>${t('game.karakuli.reveal', { word: escapeHtml(b.word ?? '') })}</h2>
+      <ul class="standings">${standingsRows(b.scores, nameOf)}</ul>`;
+  }
+  if (p.phase === 'drawing') {
+    if (p.hasGuessedCorrectly) {
+      return `<p>${t('game.karakuli.youGuessed')}</p><p class="muted">${t('phone.waiting')}</p>`;
+    }
+    return `<div class="draw-board"><svg viewBox="0 0 1 1">${renderStrokesSvg(b.strokes)}</svg></div>
+      <input id="guess-input" type="text" maxlength="60" placeholder="${t('game.karakuli.guessPlaceholder')}" autocomplete="off" />
+      <button class="btn full" data-act="submit-guess">${t('game.karakuli.sendGuess')}</button>`;
+  }
+  return `<h2>${t('game.karakuli.reveal', { word: escapeHtml(b.word ?? '') })}</h2>
+    <p>${p.hasGuessedCorrectly ? t('game.karakuli.youGuessed') : ''}</p>
+    <ul class="standings">${standingsRows(b.scores, nameOf)}</ul>`;
 }
