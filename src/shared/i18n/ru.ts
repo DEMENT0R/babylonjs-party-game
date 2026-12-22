@@ -115,6 +115,14 @@ export const ru: Record<string, string> = {
   'phone.finale.yourPlace': 'Твоё место: {n}',
   'phone.finale.rematch': 'Реванш',
 
+  // Зомби-пятнашки
+  'game.zombie-tag.title': 'Зомби-пятнашки',
+  'game.zombie-tag.zombie': 'Ты зомби — заражай!',
+  'game.zombie-tag.human': 'Ты человек — беги!',
+  'game.zombie-tag.score': 'Очки: {n}',
+  'game.zombie-tag.humansWin': 'Люди победили!',
+  'game.zombie-tag.zombiesWin': 'Зомби победили!',
+
   // Ошибки
   'error.badProtocol': 'Несовместимая версия протокола',
   'error.invalidMessage': 'Некорректное сообщение',

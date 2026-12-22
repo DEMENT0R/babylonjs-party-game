@@ -4,6 +4,7 @@ import { meta as dobivashkaMeta } from './dobivashka/meta';
 import { meta as sumatorioMeta } from './sumatorio/meta';
 import { meta as pravdaMeta } from './pravda-ili-lazha/meta';
 import { meta as karakuliMeta } from './karakuli/meta';
+import { meta as zombieTagMeta } from './zombie-tag/meta';
 
 /**
  * Точка входа игры в ростер (§8.5). `meta` — статическая сводка для фильтра
@@ -19,6 +20,7 @@ export const games = {
   sumatorio: { load: () => import('./sumatorio'), meta: sumatorioMeta },
   'pravda-ili-lazha': { load: () => import('./pravda-ili-lazha'), meta: pravdaMeta },
   karakuli: { load: () => import('./karakuli'), meta: karakuliMeta },
+  'zombie-tag': { load: () => import('./zombie-tag'), meta: zombieTagMeta },
 } satisfies Record<string, GameEntry>;
 
 export type GameId = keyof typeof games;

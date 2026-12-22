@@ -1,7 +1,7 @@
 # 009 — «Зомби-пятнашки»
 
-Status: todo
-Owner: unassigned
+Status: done
+Owner: agent-main
 Milestone: Фаза 2
 Depends on: 005
 Model: opencode-go/deepseek-v4-pro
@@ -20,8 +20,13 @@ Real-time арена: случайный игрок — зомби, касани
 - [ ] conformance-тест + свои тесты (заражение/таймер/победители)
 
 ## Прогресс / Handoff
+- 2026-12-23 agent-main: `games/zombie-tag` (index+schema+meta+logic). Случайный стартовый зомби, касание заражает (авто), таймер 75 с, победа людей/зомби, очки выжившим/зомби. Ввод tilt/стик + геймпад; 3D-сцена (роль красит меш, зомби покачивается). Игра — отдельный чанк.
 
 ## Проверки
+- `check:contract` — зелёный (conformance покрывает zombie-tag)
+- тесты `games/zombie-tag` — 6 зелёных (зомби/движение/заражение/победители/столкновение)
+- `npm run check` — 57 зелёных
+- `npm run build` — зелёный (zombie-tag — отдельный чанк)
 
 ## Блокеры
 - —

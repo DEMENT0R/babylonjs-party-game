@@ -2,6 +2,7 @@ import type { DobivashkaBroadcast, DobivashkaPrivate } from '@/games/dobivashka/
 import type { SumatorioPrivate } from '@/games/sumatorio/logic';
 import type { PravdaBroadcast, PravdaPrivate } from '@/games/pravda-ili-lazha/logic';
 import type { KarakuliBroadcast, KarakuliPrivate } from '@/games/karakuli/logic';
+import type { ZombieBroadcast, ZombiePrivate } from '@/games/zombie-tag/logic';
 import { renderStrokesSvg } from '@/shared/svg';
 import { escapeHtml } from '@/shared/dom';
 import { t } from '@/core/i18n';
@@ -28,6 +29,8 @@ export function renderGameUi(
       return renderPravda(broadcast as PravdaBroadcast, privateState as PravdaPrivate, nameOf);
     case 'karakuli':
       return renderKarakuli(broadcast as KarakuliBroadcast, privateState as KarakuliPrivate, nameOf);
+    case 'zombie-tag':
+      return renderZombie(broadcast as ZombieBroadcast, privateState as ZombiePrivate);
     default:
       return `<p class="muted">${t('phone.waiting')}</p>`;
   }
@@ -173,4 +176,15 @@ function renderKarakuli(b: KarakuliBroadcast, p: KarakuliPrivate, nameOf: NameOf
   return `<h2>${t('game.karakuli.reveal', { word: escapeHtml(b.word ?? '') })}</h2>
     <p>${p.hasGuessedCorrectly ? t('game.karakuli.youGuessed') : ''}</p>
     <ul class="standings">${standingsRows(b.scores, nameOf)}</ul>`;
+}
+
+function renderZombie(b: ZombieBroadcast, p: ZombiePrivate): string {
+  if (p.phase === 'finished') {
+    const result = b.winner === 'zombies' ? t('game.zombie-tag.zombiesWin') : t('game.zombie-tag.humansWin');
+    return `<h2>${result}</h2><p class="muted">${t('phone.waiting')}</p>`;
+  }
+  const hint = p.role === 'zombie' ? t('game.zombie-tag.zombie') : t('game.zombie-tag.human');
+  return `<p class="muted">${hint}</p>
+    <div id="tilt-pad" class="tilt-pad"><div id="tilt-dot" class="tilt-dot"></div></div>
+    <p class="muted">${t('game.zombie-tag.score', { n: p.score })}</p>`;
 }
