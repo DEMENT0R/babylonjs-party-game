@@ -454,6 +454,9 @@ export class PhoneApp {
       case 'charades-skipped':
         this.sendGameInput({ kind: 'button', action: 'skipped' });
         break;
+      case 'throw-bomb':
+        this.sendGameInput({ kind: 'button' });
+        break;
       case 'rematch':
         this.send('lobby-action', { action: 'rematch' });
         break;

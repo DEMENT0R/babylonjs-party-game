@@ -1,7 +1,7 @@
 # 016 — «Горячая бомба»
 
-Status: todo
-Owner: unassigned
+Status: done
+Owner: agent-main
 Milestone: Фаза 3
 Depends on: 005
 Model: opencode-go/deepseek-v4-pro
@@ -19,8 +19,13 @@ Links: docs/DESIGN.md §7.3
 - [ ] conformance-тест + свои тесты (передача/взрыв/раунды)
 
 ## Прогресс / Handoff
+- 2026-12-23 agent-main: `games/hot-bomb` (index+schema+meta+logic). Тикающая бомба передаётся тапом (след. живому), взрыв выбивает держателя, 3 раунда, очки победителю раунда. Ввод кнопка + геймпад; 3D-сцена (круг игроков, пульсирующая бомба). Игра — отдельный чанк.
 
 ## Проверки
+- `check:contract` — зелёный (conformance покрывает hot-bomb)
+- тесты `games/hot-bomb` — 5 зелёных (держатель/бросок/взрыв/очки/раунды)
+- `npm run check` — 89 зелёных
+- `npm run build` — зелёный (hot-bomb — отдельный чанк)
 
 ## Блокеры
 - —

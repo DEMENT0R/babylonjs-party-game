@@ -153,6 +153,12 @@ export const ru: Record<string, string> = {
   'game.charades.acting': 'показывает слово…',
   'game.charades.guessedCount': 'Отгадано: {n}',
 
+  // Горячая бомба
+  'game.hot-bomb.title': 'Горячая бомба',
+  'game.hot-bomb.throw': 'Бросить бомбу',
+  'game.hot-bomb.waiting': 'Бомба у другого…',
+  'game.hot-bomb.out': 'Ты выбыл',
+
   // Ошибки
   'error.badProtocol': 'Несовместимая версия протокола',
   'error.invalidMessage': 'Некорректное сообщение',

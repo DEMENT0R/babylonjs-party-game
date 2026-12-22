@@ -7,6 +7,7 @@ import type { FootballPrivate } from '@/games/football-chaos/logic';
 import type { RacingPrivate } from '@/games/racing-chaos/logic';
 import type { SnowboardPrivate } from '@/games/snowboard-crash/logic';
 import type { CharadesPrivate } from '@/games/charades/logic';
+import type { HotBombPrivate } from '@/games/hot-bomb/logic';
 import { renderStrokesSvg } from '@/shared/svg';
 import { escapeHtml } from '@/shared/dom';
 import { t } from '@/core/i18n';
@@ -43,6 +44,8 @@ export function renderGameUi(
       return renderSnowboard(privateState as SnowboardPrivate);
     case 'charades':
       return renderCharades(privateState as CharadesPrivate);
+    case 'hot-bomb':
+      return renderHotBomb(privateState as HotBombPrivate);
     default:
       return `<p class="muted">${t('phone.waiting')}</p>`;
   }
@@ -249,4 +252,13 @@ function renderCharades(p: CharadesPrivate): string {
       <button class="btn secondary full" data-act="charades-skipped">${t('game.charades.skipped')}</button>`;
   }
   return `<p class="muted">${t('game.charades.watching')}</p>`;
+}
+
+function renderHotBomb(p: HotBombPrivate): string {
+  if (p.phase === 'finished') {
+    return `<h2>${t('host.lobby.results.title')}</h2><p class="muted">${t('phone.waiting')}</p>`;
+  }
+  if (!p.alive) return `<p class="muted">${t('game.hot-bomb.out')}</p>`;
+  if (p.amIHolder) return `<button class="btn full" data-act="throw-bomb">${t('game.hot-bomb.throw')}</button>`;
+  return `<p class="muted">${t('game.hot-bomb.waiting')}</p>`;
 }
