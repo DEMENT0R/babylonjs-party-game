@@ -144,6 +144,15 @@ export const ru: Record<string, string> = {
   'game.snowboard-crash.spectate': 'Смотри заезд',
   'game.snowboard-crash.waitingRating': 'Ждём оценки зрителей…',
 
+  // Шарады
+  'game.charades.title': 'Шарады',
+  'game.charades.word': 'Твоё слово: {word}',
+  'game.charades.guessed': 'Угадали',
+  'game.charades.skipped': 'Пропустить',
+  'game.charades.watching': 'Смотри и угадывай вживую',
+  'game.charades.acting': 'показывает слово…',
+  'game.charades.guessedCount': 'Отгадано: {n}',
+
   // Ошибки
   'error.badProtocol': 'Несовместимая версия протокола',
   'error.invalidMessage': 'Некорректное сообщение',

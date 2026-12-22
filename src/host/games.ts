@@ -1,6 +1,7 @@
 import type { DobivashkaBroadcast } from '@/games/dobivashka/logic';
 import type { PravdaBroadcast } from '@/games/pravda-ili-lazha/logic';
 import type { KarakuliBroadcast } from '@/games/karakuli/logic';
+import type { CharadesBroadcast } from '@/games/charades/logic';
 import { renderStrokesSvg } from '@/shared/svg';
 import { escapeHtml } from '@/shared/dom';
 import { t } from '@/core/i18n';
@@ -19,6 +20,8 @@ export function renderHostGameUi(gameId: string, broadcast: unknown, nameOf: Hos
       return renderHostPravda(broadcast as PravdaBroadcast, nameOf);
     case 'karakuli':
       return renderHostKarakuli(broadcast as KarakuliBroadcast, nameOf);
+    case 'charades':
+      return renderHostCharades(broadcast as CharadesBroadcast, nameOf);
     default:
       return '';
   }
@@ -88,5 +91,14 @@ function renderHostKarakuli(b: KarakuliBroadcast, nameOf: HostNameOf): string {
   return `${board}
     <p class="game-prompt">${t('game.karakuli.reveal', { word: escapeHtml(b.word ?? '') })}</p>
     ${who ? `<p class="muted">${who}</p>` : ''}
+    ${standingsHtml(b.scores, nameOf)}`;
+}
+
+function renderHostCharades(b: CharadesBroadcast, nameOf: HostNameOf): string {
+  if (b.phase === 'finished') {
+    return standingsHtml(b.scores, nameOf);
+  }
+  return `<p class="game-prompt">${escapeHtml(nameOf(b.actorId ?? ''))} ${t('game.charades.acting')}</p>
+    <p class="muted">${t('game.charades.guessedCount', { n: b.guessedCount })}</p>
     ${standingsHtml(b.scores, nameOf)}`;
 }

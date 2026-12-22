@@ -1,7 +1,7 @@
 # 015 — «Шарады»
 
-Status: todo
-Owner: unassigned
+Status: done
+Owner: agent-main
 Milestone: Фаза 3
 Depends on: 002, 004
 Model: opencode-go/deepseek-v4-pro
@@ -19,8 +19,13 @@ Links: docs/DESIGN.md §7.3
 - [ ] conformance-тест + свои тесты (скрытость/очки/ротация)
 
 ## Прогресс / Handoff
+- 2026-12-23 agent-main: `games/charades` (index+schema+meta+logic). Слово — private актёру; кнопки «угадали/пропустить»; таймер раунда, ротация актёра, очки за отгаданные. Без 3D; телефонный UI + ТВ-рендер (имя актёра, счётчик, таблица). Игра — отдельный чанк.
 
 ## Проверки
+- `check:contract` — зелёный (conformance покрывает charades)
+- тесты `games/charades` — 5 зелёных (скрытость/очки/пропуск/ротация)
+- `npm run check` — 84 зелёных
+- `npm run build` — зелёный (charades — отдельный чанк)
 
 ## Блокеры
 - —

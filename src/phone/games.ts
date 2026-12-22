@@ -6,6 +6,7 @@ import type { ZombieBroadcast, ZombiePrivate } from '@/games/zombie-tag/logic';
 import type { FootballPrivate } from '@/games/football-chaos/logic';
 import type { RacingPrivate } from '@/games/racing-chaos/logic';
 import type { SnowboardPrivate } from '@/games/snowboard-crash/logic';
+import type { CharadesPrivate } from '@/games/charades/logic';
 import { renderStrokesSvg } from '@/shared/svg';
 import { escapeHtml } from '@/shared/dom';
 import { t } from '@/core/i18n';
@@ -40,6 +41,8 @@ export function renderGameUi(
       return renderRacing(privateState as RacingPrivate);
     case 'snowboard-crash':
       return renderSnowboard(privateState as SnowboardPrivate);
+    case 'charades':
+      return renderCharades(privateState as CharadesPrivate);
     default:
       return `<p class="muted">${t('phone.waiting')}</p>`;
   }
@@ -234,4 +237,16 @@ function renderSnowboard(p: SnowboardPrivate): string {
       <button class="btn full" data-act="jump">${t('game.snowboard-crash.jump')}</button>`;
   }
   return `<p class="muted">${t('game.snowboard-crash.spectate')}</p>`;
+}
+
+function renderCharades(p: CharadesPrivate): string {
+  if (p.phase === 'finished') {
+    return `<h2>${t('host.lobby.results.title')}</h2><p class="muted">${t('phone.waiting')}</p>`;
+  }
+  if (p.isActor) {
+    return `<p>${t('game.charades.word', { word: escapeHtml(p.word ?? '') })}</p>
+      <button class="btn full" data-act="charades-guessed">${t('game.charades.guessed')}</button>
+      <button class="btn secondary full" data-act="charades-skipped">${t('game.charades.skipped')}</button>`;
+  }
+  return `<p class="muted">${t('game.charades.watching')}</p>`;
 }

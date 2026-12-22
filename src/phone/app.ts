@@ -448,6 +448,12 @@ export class PhoneApp {
       case 'rate':
         if (id !== null) this.sendGameInput({ kind: 'select', index: Number(id) });
         break;
+      case 'charades-guessed':
+        this.sendGameInput({ kind: 'button', action: 'guessed' });
+        break;
+      case 'charades-skipped':
+        this.sendGameInput({ kind: 'button', action: 'skipped' });
+        break;
       case 'rematch':
         this.send('lobby-action', { action: 'rematch' });
         break;

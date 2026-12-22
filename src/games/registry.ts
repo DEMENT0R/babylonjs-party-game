@@ -8,6 +8,7 @@ import { meta as zombieTagMeta } from './zombie-tag/meta';
 import { meta as footballChaosMeta } from './football-chaos/meta';
 import { meta as racingChaosMeta } from './racing-chaos/meta';
 import { meta as snowboardCrashMeta } from './snowboard-crash/meta';
+import { meta as charadesMeta } from './charades/meta';
 
 /**
  * Точка входа игры в ростер (§8.5). `meta` — статическая сводка для фильтра
@@ -27,6 +28,7 @@ export const games = {
   'football-chaos': { load: () => import('./football-chaos'), meta: footballChaosMeta },
   'racing-chaos': { load: () => import('./racing-chaos'), meta: racingChaosMeta },
   'snowboard-crash': { load: () => import('./snowboard-crash'), meta: snowboardCrashMeta },
+  charades: { load: () => import('./charades'), meta: charadesMeta },
 } satisfies Record<string, GameEntry>;
 
 export type GameId = keyof typeof games;
