@@ -31,6 +31,7 @@ let ctx: GameContext | null = null;
 let ended = false;
 let playerMeshes: Array<{ id: string; mesh: Mesh }> = [];
 let bombMesh: Mesh | null = null;
+let bombButtonPrev = false;
 
 function buildScene(s: Scene, playerIds: string[]): void {
   s.clearColor = new Color4(0.14, 0.05, 0.05, 1);
@@ -85,8 +86,11 @@ function pollGamepads(): void {
   if (typeof navigator === 'undefined' || !navigator.getGamepads || !logic) return;
   const pad = navigator.getGamepads()[0];
   if (!pad) return;
+  const pressed = pad.buttons[0]?.pressed ?? false;
   const holder = logic.getBroadcast().bombHolder;
-  if (holder && pad.buttons[0]?.pressed) logic.onInput(holder, { kind: 'button', payload: {} });
+  // бросок только по фронту нажатия, а не на каждый кадр зажатой кнопки
+  if (holder && pressed && !bombButtonPrev) logic.onInput(holder, { kind: 'button', payload: {} });
+  bombButtonPrev = pressed;
 }
 
 export const game: MiniGame = {
@@ -94,6 +98,7 @@ export const game: MiniGame = {
   async setup(c: GameContext) {
     ctx = c;
     ended = false;
+    bombButtonPrev = false;
     logic = new HotBombLogic(c.players, c.random);
     const scene = c.createScene();
     buildScene(scene, c.players.map((p) => p.id));

@@ -11,6 +11,13 @@ import { loadStats, saveStats, recordGame, earnedAchievements, winRate, ACHIEVEM
 
 const AVATARS = ['🦊', '🐸', '🐙', '🦄', '🐼', '🤖', '👽', '🐯', '🐨', '🦖', '🐳', '🍄'];
 const IDENTITY_KEY = 'bpg.identity';
+const TILT_GAMES: Record<string, true> = {
+  sumatorio: true,
+  'zombie-tag': true,
+  'football-chaos': true,
+  'snowboard-crash': true,
+  'keepy-uppy': true,
+};
 
 interface Identity {
   name: string;
@@ -325,7 +332,7 @@ export class PhoneApp {
   }
 
   private bindGameControls(): void {
-    if (this.currentGameId === 'sumatorio' || this.currentGameId === 'zombie-tag' || this.currentGameId === 'football-chaos' || this.currentGameId === 'snowboard-crash' || this.currentGameId === 'keepy-uppy') this.bindTiltPad();
+    if (this.currentGameId && TILT_GAMES[this.currentGameId]) this.bindTiltPad();
     if (this.currentGameId === 'karakuli') this.bindDrawPad();
   }
 
