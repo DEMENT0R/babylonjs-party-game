@@ -2,6 +2,22 @@
 
 Сборник мини-игр для компании у телевизора (Babylon.js, GitHub Pages).
 
+## Запуск
+
+```bash
+npm install
+npm run dev    # dev-сервер: http://localhost:5173
+```
+
+Два входа:
+
+- `http://localhost:5173/` — хост (ТВ/ПК)
+- `http://localhost:5173/play.html` — телефон-контроллер
+
+Связка «хост ↔ телефон» работает через WebRTC + PeerJS (сигналинг — облако `0.peerjs.com`, нужен интернет). `localhost` считается secure context, поэтому две вкладки на одном ПК подключаются нормально; для реальных телефонов в локальной сети задеплойте на GitHub Pages (см. `.github/workflows/deploy.yml`, base-path `/babylonjs-party-game/`).
+
+Остальные команды: `npm run build` (билд), `npm run preview` (просмотр билда), `npm run check` / `npm run typecheck` / `npm run test` (проверки).
+
 Дизайн и архитектура: [docs/DESIGN.md](docs/DESIGN.md).
 
 Правила внесения правок: [CONTRIBUTING.md](CONTRIBUTING.md).
