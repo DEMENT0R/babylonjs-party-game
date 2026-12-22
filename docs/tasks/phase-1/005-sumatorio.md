@@ -1,7 +1,7 @@
 # 005 — «Суматорио»
 
-Status: todo
-Owner: unassigned
+Status: done
+Owner: agent-main
 Milestone: Фаза 1 MVP
 Depends on: 002
 Model: opencode-go/deepseek-v4-pro
@@ -19,11 +19,13 @@ Real-time арена: выталкивание с платформы, сжима
 - [ ] conformance-тест + свои тесты
 
 ## Прогресс / Handoff
-- —
+- 2026-12-23 agent-main: `games/sumatorio` (index+schema+meta+logic). Детерминированная физика (фикс. шаг 1/60): движение, выталкивание (импульс), сжимающееся кольцо; очки за нокауты и последнего выжившего; 3 раунда. Ввод: tilt/стик на телефоне (ненадёжный канал 30–60 Гц) + геймпад на хосте; снапшоты 20 Гц через `Session`.
 
 ## Проверки
-- `check:contract` — —
-- тесты `games/sumatorio` — —
+- `check:contract` — зелёный (conformance покрывает sumatorio)
+- тесты `games/sumatorio` — 7 зелёных (детерминизм/ввод/столкновение/кольцо/выталкивание/раунды)
+- `npm run check` — 37 зелёных
+- `npm run build` — зелёный (sumatorio — отдельный чанк)
 
 ## Блокеры
 - —

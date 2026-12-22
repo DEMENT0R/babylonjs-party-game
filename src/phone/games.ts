@@ -1,4 +1,5 @@
 import type { DobivashkaBroadcast, DobivashkaPrivate } from '@/games/dobivashka/logic';
+import type { SumatorioPrivate } from '@/games/sumatorio/logic';
 import { escapeHtml } from '@/shared/dom';
 import { t } from '@/core/i18n';
 
@@ -18,6 +19,8 @@ export function renderGameUi(
     case 'dobivashka':
       // Хост-авторитет: формы фиксированы контрактом игры.
       return renderDobivashka(broadcast as DobivashkaBroadcast, privateState as DobivashkaPrivate, nameOf);
+    case 'sumatorio':
+      return renderSumatorio(privateState as SumatorioPrivate);
     default:
       return `<p class="muted">${t('phone.waiting')}</p>`;
   }
@@ -65,6 +68,18 @@ function renderVoting(b: DobivashkaBroadcast, p: DobivashkaPrivate): string {
     })
     .join('');
   return `<h2>${t('game.dobivashka.vote')}</h2><div class="vote-list">${buttons}</div>`;
+}
+
+function renderSumatorio(p: SumatorioPrivate): string {
+  if (p.phase === 'finished') {
+    return `<h2>${t('host.lobby.results.title')}</h2><p class="muted">${t('phone.waiting')}</p>`;
+  }
+  if (!p.alive) {
+    return `<h2>${t('game.sumatorio.out')}</h2><p class="muted">${t('phone.waiting')}</p>`;
+  }
+  return `<p class="muted">${t('game.sumatorio.tilt')}</p>
+    <div id="tilt-pad" class="tilt-pad"><div id="tilt-dot" class="tilt-dot"></div></div>
+    <p class="muted">${t('game.sumatorio.score', { n: p.score })}</p>`;
 }
 
 function renderRoundResults(b: DobivashkaBroadcast, nameOf: NameOf): string {

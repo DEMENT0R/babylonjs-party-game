@@ -77,6 +77,9 @@ export const ru: Record<string, string> = {
   'game.sumatorio.title': 'Суматорио',
   'game.sumatorio.round': 'Раунд {n}',
   'game.sumatorio.eliminated': 'Выбыл: {name}',
+  'game.sumatorio.tilt': 'Наклоняй, чтобы толкать',
+  'game.sumatorio.out': 'Ты выбыл',
+  'game.sumatorio.score': 'Очки: {n}',
 
   // Ошибки
   'error.badProtocol': 'Несовместимая версия протокола',

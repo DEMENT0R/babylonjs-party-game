@@ -98,6 +98,10 @@ export class PhoneApp {
     this.conn?.sendReliable(makeEnvelope('game-input', payload, this.currentGameId ?? undefined));
   }
 
+  private sendGameStream(payload: unknown): void {
+    this.conn?.sendUnreliable(makeEnvelope('game-stream', payload, this.currentGameId ?? undefined));
+  }
+
   private handleMessage(msg: unknown): void {
     if (!isEnvelope(msg)) return;
     switch (msg.kind) {
@@ -267,6 +271,51 @@ export class PhoneApp {
     this.root.innerHTML = `<div class="phone-wrap"><div class="phone-card">
       <h2>${escapeHtml(title)}</h2>${ui}
     </div></div>`;
+    this.bindGameControls();
+  }
+
+  private bindGameControls(): void {
+    if (this.currentGameId === 'sumatorio') this.bindTiltPad();
+  }
+
+  private bindTiltPad(): void {
+    const pad = this.root.querySelector<HTMLElement>('#tilt-pad');
+    const dot = this.root.querySelector<HTMLElement>('#tilt-dot');
+    if (!pad || !dot) return;
+    let active = false;
+
+    const compute = (ev: PointerEvent): void => {
+      const rect = pad.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      let x = (ev.clientX - cx) / (rect.width / 2);
+      let y = -(ev.clientY - cy) / (rect.height / 2);
+      const len = Math.hypot(x, y);
+      if (len > 1) {
+        x /= len;
+        y /= len;
+      }
+      dot.style.transform = `translate(${x * 44}px, ${-y * 44}px)`;
+      this.sendGameStream({ kind: 'tilt', x, y });
+    };
+
+    const release = (): void => {
+      if (!active) return;
+      active = false;
+      dot.style.transform = 'translate(0, 0)';
+      this.sendGameStream({ kind: 'tilt', x: 0, y: 0 });
+    };
+
+    pad.addEventListener('pointerdown', (ev) => {
+      active = true;
+      pad.setPointerCapture(ev.pointerId);
+      compute(ev);
+    });
+    pad.addEventListener('pointermove', (ev) => {
+      if (active) compute(ev);
+    });
+    pad.addEventListener('pointerup', release);
+    pad.addEventListener('pointercancel', release);
   }
 
   private titleOf(gameId: string | null): string {

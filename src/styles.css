@@ -447,3 +447,29 @@ body {
   padding: 8px 12px;
   font-size: 15px;
 }
+
+.tilt-pad {
+  width: 200px;
+  height: 200px;
+  border-radius: 50%;
+  border: 2px solid var(--panel-border);
+  background: #ffffff0d;
+  margin: 12px auto;
+  position: relative;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.tilt-dot {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 56px;
+  height: 56px;
+  margin: -28px 0 0 -28px;
+  border-radius: 50%;
+  background: var(--accent);
+  transition: transform 0.05s linear;
+  pointer-events: none;
+}
