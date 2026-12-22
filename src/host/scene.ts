@@ -10,20 +10,62 @@ import {
   Vector3,
 } from '@babylonjs/core';
 
-export interface HostSceneHandle {
-  dispose(): void;
+/** Один движок, сменные сцены: заглушка лобби ↔ сцена активной игры (§8.4). */
+export class SceneManager {
+  readonly engine: Engine;
+  private active: Scene | null = null;
+  private stub: Scene | null = null;
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.engine = new Engine(canvas, true);
+    this.engine.runRenderLoop(() => this.active?.render());
+    window.addEventListener('resize', this.onResize);
+  }
+
+  showStub(): void {
+    this.releaseActive();
+    this.stub = buildStubScene(this.engine);
+    this.active = this.stub;
+  }
+
+  /** Игра получает новую изолированную сцену на общем движке. */
+  newGameScene(): Scene {
+    this.releaseActive();
+    const scene = new Scene(this.engine);
+    this.active = scene;
+    return scene;
+  }
+
+  /** Хост убирает игровую сцену после конца игры. */
+  clearGameScene(scene: Scene): void {
+    if (this.active === scene) this.active = null;
+    scene.dispose();
+  }
+
+  dispose(): void {
+    window.removeEventListener('resize', this.onResize);
+    this.engine.dispose();
+  }
+
+  private releaseActive(): void {
+    if (this.stub) {
+      this.stub.dispose();
+      this.stub = null;
+    }
+    this.active = null;
+  }
+
+  private readonly onResize = () => this.engine.resize();
 }
 
-/** Сцена-заглушка хост-оболочки (001); заменяется играми через GameContext. */
-export function createHostScene(canvas: HTMLCanvasElement): HostSceneHandle {
-  const engine = new Engine(canvas, true);
+function buildStubScene(engine: Engine): Scene {
   const scene = new Scene(engine);
   scene.clearColor = new Color4(0.09, 0.11, 0.16, 1);
 
   const camera = new ArcRotateCamera('cam', Math.PI / 2, 1.15, 8, Vector3.Zero(), scene);
   camera.lowerRadiusLimit = 4;
   camera.upperRadiusLimit = 14;
-  camera.attachControl(canvas, true);
+  camera.attachControl(engine.getRenderingCanvas() as HTMLCanvasElement, true);
 
   const light = new HemisphericLight('light', new Vector3(0, 1, 0), scene);
   light.intensity = 0.9;
@@ -38,15 +80,5 @@ export function createHostScene(canvas: HTMLCanvasElement): HostSceneHandle {
     box.rotation.y += 0.01;
   });
 
-  engine.runRenderLoop(() => scene.render());
-
-  const onResize = () => engine.resize();
-  window.addEventListener('resize', onResize);
-
-  return {
-    dispose() {
-      window.removeEventListener('resize', onResize);
-      engine.dispose();
-    },
-  };
+  return scene;
 }

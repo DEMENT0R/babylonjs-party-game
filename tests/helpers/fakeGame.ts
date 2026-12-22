@@ -85,7 +85,7 @@ export function makeFakeGame(opts: FakeGameOptions = {}): FakeGameHarness {
   };
 
   const mod: GameModule = { default: game, schema };
-  const entry: GameEntry = { load: async () => mod, enabled: true };
+  const entry: GameEntry = { load: async () => mod, meta: game.meta };
 
   return {
     game,

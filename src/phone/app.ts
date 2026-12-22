@@ -1,9 +1,10 @@
 import { PeerJSSignaling } from '@/core/transport/peerjs';
-import { connectToHost } from '@/core/transport/connection';
+import { connectToHost, type RemoteConnection } from '@/core/transport/connection';
 import { normalizeRoomCode, roomPeerId } from '@/shared/room';
 import { isEnvelope, makeEnvelope } from '@/shared/protocol';
 import type { LobbyState } from '@/shared/lobby';
 import { isRecord } from '@/shared/validate';
+import { escapeHtml } from '@/shared/dom';
 import { t } from '@/core/i18n';
 
 const AVATARS = ['🦊', '🐸', '🐙', '🦄', '🐼', '🤖', '👽', '🐯', '🐨', '🦖', '🐳', '🍄'];
@@ -19,11 +20,7 @@ function loadIdentity(): Identity | null {
     const raw = localStorage.getItem(IDENTITY_KEY);
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
-    if (
-      isRecord(parsed) &&
-      typeof parsed['name'] === 'string' &&
-      typeof parsed['avatar'] === 'string'
-    ) {
+    if (isRecord(parsed) && typeof parsed['name'] === 'string' && typeof parsed['avatar'] === 'string') {
       return { name: parsed['name'], avatar: parsed['avatar'] };
     }
     return null;
@@ -40,9 +37,18 @@ function saveIdentity(identity: Identity): void {
   }
 }
 
+function errorMessage(payload: unknown): string {
+  if (isRecord(payload) && typeof payload['message'] === 'string') return payload['message'];
+  return t('error.invalidMessage');
+}
+
 export class PhoneApp {
+  private conn: RemoteConnection | null = null;
+  private playerId: string | null = null;
+  private currentGameId: string | null = null;
   private roomCode = '';
   private selectedAvatar = AVATARS[0];
+  private lobby: LobbyState | null = null;
 
   constructor(private readonly root: HTMLElement) {}
 
@@ -68,6 +74,7 @@ export class PhoneApp {
     try {
       const sig = await new PeerJSSignaling().join(roomPeerId(this.roomCode));
       const conn = await connectToHost(sig);
+      this.conn = conn;
       conn.onMessage((msg) => this.handleMessage(msg));
       conn.onClose(() => this.renderError(t('error.connectionClosed')));
       saveIdentity(identity);
@@ -75,6 +82,10 @@ export class PhoneApp {
     } catch (err) {
       this.renderError(err instanceof Error ? err.message : String(err));
     }
+  }
+
+  private send(kind: 'lobby-action', payload: unknown): void {
+    this.conn?.sendReliable(makeEnvelope(kind, payload));
   }
 
   private handleMessage(msg: unknown): void {
@@ -86,6 +97,16 @@ export class PhoneApp {
       case 'lobby-state':
         this.handleLobby(msg.payload);
         break;
+      case 'game-start':
+        this.handleGameStart(msg.payload);
+        break;
+      case 'game-end':
+        this.currentGameId = null;
+        break;
+      case 'game-broadcast':
+      case 'game-private':
+        this.renderGame();
+        break;
       case 'error':
         this.renderError(errorMessage(msg.payload));
         break;
@@ -94,28 +115,35 @@ export class PhoneApp {
     }
   }
 
-  private handleWelcome(_payload: unknown): void {
-    // 001: playerId понадобится в 003 (голосование, ведущий).
+  private handleWelcome(payload: unknown): void {
+    if (isRecord(payload) && typeof payload['playerId'] === 'string') {
+      this.playerId = payload['playerId'];
+    }
   }
 
   private handleLobby(payload: unknown): void {
     if (!isRecord(payload)) return;
-    const lobby = payload as unknown as LobbyState;
-    this.renderConnected(lobby);
+    this.lobby = payload as unknown as LobbyState;
+    if (!this.currentGameId) this.renderLobby();
   }
+
+  private handleGameStart(payload: unknown): void {
+    this.currentGameId = isRecord(payload) && typeof payload['gameId'] === 'string' ? payload['gameId'] : null;
+    this.renderGame();
+  }
+
+  // ── Рендер ──────────────────────────────────────────────────────────────
 
   private renderNoRoom(): void {
     this.root.innerHTML = `<div class="phone-wrap"><div class="phone-card">
       <h1>${t('app.name')}</h1>
-      <p class="muted">${t('phone.join.title')}</p>
       <p class="muted">${t('host.room.scan')}</p>
     </div></div>`;
   }
 
   private renderJoinForm(): void {
     const avatars = AVATARS.map(
-      (a) =>
-        `<button type="button" class="avatar-option${a === this.selectedAvatar ? ' selected' : ''}" data-avatar="${a}">${a}</button>`,
+      (a) => `<button type="button" class="avatar-option${a === this.selectedAvatar ? ' selected' : ''}" data-avatar="${a}">${a}</button>`,
     ).join('');
 
     this.root.innerHTML = `<div class="phone-wrap"><div class="phone-card">
@@ -157,18 +185,113 @@ export class PhoneApp {
     </div></div>`;
   }
 
-  private renderConnected(lobby?: LobbyState): void {
-    const players = lobby?.players ?? [];
-    const list = players
+  private renderLobby(): void {
+    const snap = this.lobby;
+    if (!snap) return;
+    const isSpectator = this.playerId !== null && snap.spectators.includes(this.playerId);
+    const isDirector = this.playerId !== null && snap.directorId === this.playerId;
+
+    let content = '';
+    switch (snap.phase) {
+      case 'waiting':
+        content = this.renderWaiting(snap, isSpectator, isDirector);
+        break;
+      case 'voting':
+        content = isSpectator ? `<p class="muted">${t('phone.spectator')}</p>` : this.renderVote(snap, isDirector);
+        break;
+      case 'countdown':
+        content = `<p class="muted">${t('host.lobby.vote.soon')}</p><h2>${escapeHtml(this.titleOf(snap.nextGameId))}</h2>`;
+        break;
+      case 'results':
+        content = this.renderResults(snap);
+        break;
+    }
+
+    this.root.innerHTML = `<div class="phone-wrap"><div class="phone-card">${content}</div></div>`;
+  }
+
+  private renderWaiting(snap: LobbyState, isSpectator: boolean, isDirector: boolean): string {
+    const players = snap.players
       .map((p) => `<li><span class="avatar">${escapeHtml(p.avatar)}</span> <span>${escapeHtml(p.name)}</span></li>`)
       .join('');
+    return `<p>${t('phone.connected')}</p>
+      <p class="muted">${isSpectator ? t('phone.spectator') : t('phone.waiting')}</p>
+      ${players ? `<ul class="players-list">${players}</ul>` : ''}
+      ${isDirector ? `<button class="btn" data-act="start">${t('host.lobby.director.countdown')}</button>` : ''}`;
+  }
 
+  private renderVote(snap: LobbyState, isDirector: boolean): string {
+    const myVote = this.playerId ? snap.votes[this.playerId] : undefined;
+    const options = snap.options
+      .map((o) => {
+        const selected = o.gameId === myVote;
+        return `<button class="vote-btn${selected ? ' selected' : ''}" data-act="vote" data-id="${o.gameId}">
+          ${escapeHtml(t(o.titleKey))}${o.beta ? ' <em>beta</em>' : ''}
+        </button>`;
+      })
+      .join('');
+
+    return `<h2>${t('phone.vote.title')}</h2>
+      ${snap.options.length ? `<div class="vote-list">${options}</div>` : `<p class="muted">${t('host.lobby.noEligible')}</p>`}
+      <div class="director-row">
+        <button class="btn secondary" data-act="abstain">${t('phone.vote.abstain')}</button>
+        ${isDirector ? `<button class="btn secondary" data-act="skip">${t('host.lobby.director.skip')}</button>` : ''}
+      </div>`;
+  }
+
+  private renderResults(snap: LobbyState): string {
+    const standings = [...snap.players]
+      .sort((a, b) => (snap.lastResults?.[b.id] ?? 0) - (snap.lastResults?.[a.id] ?? 0))
+      .map((p) => {
+        const mine = p.id === this.playerId;
+        return `<li class="${mine ? 'mine' : ''}"><span class="avatar">${escapeHtml(p.avatar)}</span>
+          <span>${escapeHtml(p.name)}</span>
+          <span class="spacer"></span><span class="score">${snap.lastResults?.[p.id] ?? 0}</span></li>`;
+      })
+      .join('');
+
+    return `<h2>${t('host.lobby.standings')}</h2>
+      <ul class="standings">${standings}</ul>
+      <p class="muted">${t('phone.waiting')}</p>`;
+  }
+
+  private renderGame(): void {
+    const title = this.currentGameId ? this.titleOf(this.currentGameId) : t('app.name');
     this.root.innerHTML = `<div class="phone-wrap"><div class="phone-card">
-      <h1>${t('app.name')}</h1>
-      <p>${t('phone.connected')}</p>
+      <h2>${escapeHtml(title)}</h2>
       <p class="muted">${t('phone.waiting')}</p>
-      ${players.length ? `<ul class="players-list">${list}</ul>` : ''}
     </div></div>`;
+    this.bindActions();
+  }
+
+  private titleOf(gameId: string | null): string {
+    if (!gameId) return t('app.name');
+    return t(`game.${gameId}.title`);
+  }
+
+  private bindActions(): void {
+    this.root.addEventListener('click', (ev) => {
+      const el = (ev.target as HTMLElement).closest<HTMLElement>('[data-act]');
+      if (!el) return;
+      const act = el.getAttribute('data-act');
+      const id = el.getAttribute('data-id');
+      switch (act) {
+        case 'vote':
+          if (id) this.send('lobby-action', { action: 'vote', gameId: id });
+          break;
+        case 'abstain':
+          this.send('lobby-action', { action: 'abstain' });
+          break;
+        case 'start':
+          this.send('lobby-action', { action: 'start' });
+          break;
+        case 'skip':
+          this.send('lobby-action', { action: 'skip' });
+          break;
+        default:
+          break;
+      }
+    });
   }
 
   private renderError(message: string): void {
@@ -178,22 +301,4 @@ export class PhoneApp {
     </div></div>`;
     this.root.querySelector('#retry-btn')?.addEventListener('click', () => this.start());
   }
-}
-
-function errorMessage(payload: unknown): string {
-  if (isRecord(payload) && typeof payload['message'] === 'string') return payload['message'];
-  return t('error.invalidMessage');
-}
-
-function escapeHtml(value: string): string {
-  return value.replace(/[&<>"']/g, (ch) => {
-    const map: Record<string, string> = {
-      '&': '&amp;',
-      '<': '&lt;',
-      '>': '&gt;',
-      '"': '&quot;',
-      "'": '&#39;',
-    };
-    return map[ch] ?? ch;
-  });
 }

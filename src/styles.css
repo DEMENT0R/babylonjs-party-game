@@ -273,3 +273,161 @@ body {
 .full {
   width: 100%;
 }
+
+.spacer {
+  flex: 1;
+}
+
+.btn.tiny {
+  padding: 2px 8px;
+  font-size: 12px;
+  border-radius: 6px;
+}
+
+.lobby-panel {
+  flex: 1;
+  min-width: 320px;
+  max-width: 560px;
+}
+
+.phase-section {
+  margin-top: 14px;
+  border-top: 1px solid var(--panel-border);
+  padding-top: 12px;
+}
+
+.vote-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.vote-option,
+.vote-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  background: #ffffff0d;
+  border: 1px solid var(--panel-border);
+  color: var(--text);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.vote-option:hover,
+.vote-btn:hover {
+  border-color: var(--accent);
+}
+
+.vote-btn.selected {
+  border-color: var(--accent);
+  background: #f28c3818;
+}
+
+.vote-option .bar {
+  flex: 1;
+  height: 12px;
+  background: #00000055;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.vote-option .fill {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.2s;
+}
+
+.vote-option .count {
+  min-width: 24px;
+  text-align: right;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.vote-option.beta {
+  border-style: dashed;
+}
+
+.director-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+  align-items: center;
+}
+
+.standings {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.standings li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #ffffff08;
+  border-radius: 8px;
+  padding: 6px 10px;
+}
+
+.standings li.mine {
+  outline: 2px solid var(--accent-2);
+}
+
+.standings .rank {
+  color: var(--muted);
+  min-width: 22px;
+}
+
+.standings .score {
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.countdown {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 72px;
+  font-weight: 800;
+  color: var(--accent);
+  text-shadow: 0 4px 20px #000;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.game-hud {
+  position: fixed;
+  bottom: 24px;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.game-hud .announce {
+  background: #000000aa;
+  border-radius: 10px;
+  padding: 8px 18px;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.game-hud .timer {
+  font-size: 16px;
+  color: var(--muted);
+}

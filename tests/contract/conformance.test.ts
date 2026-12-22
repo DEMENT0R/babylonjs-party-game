@@ -31,7 +31,7 @@ function makeHarness() {
 describe('conformance: контракт MiniGame', () => {
   it('каждая зарегистрированная игра проходит жизненный цикл', async () => {
     for (const [id, entry] of Object.entries(games) as Array<[string, GameEntry]>) {
-      if (!entry.enabled) continue;
+      if (!entry.meta.flags.enabled) continue;
       const h = makeHarness();
       h.session.setPlayers(PLAYERS);
       await h.session.startGame(entry, 12345);

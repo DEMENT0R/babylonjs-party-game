@@ -1,16 +1,27 @@
 import QRCode from 'qrcode';
-import { createHostScene, type HostSceneHandle } from './scene';
+import type { Scene } from '@babylonjs/core';
+import { SceneManager } from './scene';
 import { isNewVersion, openChangelogDialog } from './changelog';
 import { PeerJSSignaling } from '@/core/transport/peerjs';
 import { acceptConnection } from '@/core/transport/connection';
 import { Transport } from '@/core/transport/transport';
+import { Session } from '@/core/lifecycle/session';
+import type { SessionEvents } from '@/core/lifecycle/session';
+import { LobbyEngine } from '@/core/lobby/lobby';
+import { games, type GameEntry } from '@/games/registry';
+import { randomSeed } from '@/core/random';
 import { generateRoomCode, roomPeerId } from '@/shared/room';
 import { PROTOCOL_VERSION, isEnvelope, makeEnvelope } from '@/shared/protocol';
 import type { HelloPayload } from '@/shared/protocol';
-import type { PlayerRef } from '@/shared/types';
-import { emptyLobbyState, type LobbyState } from '@/shared/lobby';
+import type { PlayerId, PlayerRef, ScoreMap } from '@/shared/types';
+import type { LobbyState } from '@/shared/lobby';
+import type { EndResult } from '@/core/contracts/types';
 import { isRecord, asString } from '@/shared/validate';
+import { escapeHtml } from '@/shared/dom';
 import { t } from '@/core/i18n';
+
+const COUNTDOWN_MS = 3000;
+const RESULT_SHOW_MS = 7000;
 
 function parseHello(payload: unknown): HelloPayload | null {
   if (!isRecord(payload)) return null;
@@ -24,29 +35,48 @@ function parseHello(payload: unknown): HelloPayload | null {
   }
 }
 
+function topScorePlayer(scores: ScoreMap): PlayerId | null {
+  let best: PlayerId | null = null;
+  let bestScore = -Infinity;
+  for (const [id, s] of Object.entries(scores)) {
+    if (s > bestScore) {
+      bestScore = s;
+      best = id;
+    }
+  }
+  return best;
+}
+
 export class HostApp {
-  private readonly scene: HostSceneHandle;
+  private readonly sceneManager: SceneManager;
   private readonly signaling = new PeerJSSignaling();
   private readonly transport = new Transport();
-  private readonly players = new Map<string, PlayerRef>();
+  private readonly lobby: LobbyEngine;
+  private readonly session: Session;
   private readonly roomCode = generateRoomCode();
-  private lobby: LobbyState = emptyLobbyState(this.roomCode);
+  private gameScene: Scene | null = null;
+  private countdownEndsAt: number | null = null;
+  private resultsEndsAt: number | null = null;
+  private announceText: string | null = null;
+  private timerText: string | null = null;
+  private inGame = false;
+  private lastFrame = performance.now();
 
   constructor(
     private readonly root: HTMLElement,
     canvas: HTMLCanvasElement,
   ) {
-    this.scene = createHostScene(canvas);
-  }
-
-  dispose(): void {
-    this.scene.dispose();
+    this.sceneManager = new SceneManager(canvas);
+    this.lobby = new LobbyEngine(this.roomCode);
+    this.session = new Session(this.events);
   }
 
   async start(): Promise<void> {
-    this.renderStatic();
-    this.renderPlayers();
-    this.bindChangelog();
+    this.renderShell();
+    this.sceneManager.showStub();
+    this.root.addEventListener('click', this.onActionClick);
+    if (isNewVersion(__APP_VERSION__)) openChangelogDialog(this.root, __APP_VERSION__);
+    await this.drawQr();
 
     const host = await this.signaling.host(roomPeerId(this.roomCode));
     host.onPeer(async (sig) => {
@@ -61,31 +91,288 @@ export class HostApp {
       }
     });
 
-    await this.drawQr();
+    this.renderLobby();
+    requestAnimationFrame(this.loop);
   }
 
-  private renderStatic(): void {
-    const code = this.roomCode;
+  private readonly events: SessionEvents = {
+    onPhaseChange: () => {},
+    onEnd: (result) => this.handleGameEnd(result),
+    broadcast: (msg) => this.transport.broadcast(makeEnvelope('game-broadcast', msg, this.session.activeGameId ?? undefined)),
+    sendPrivate: (pid, msg) => this.transport.sendTo(pid, makeEnvelope('game-private', msg, this.session.activeGameId ?? undefined)),
+    announce: (text) => {
+      this.announceText = text;
+      this.renderHud();
+    },
+    setTimer: (seconds) => {
+      this.timerText = t('host.lobby.starting', { n: Math.ceil(seconds) });
+      this.renderHud();
+    },
+    setScores: () => {},
+    createScene: () => {
+      const scene = this.sceneManager.newGameScene();
+      this.gameScene = scene;
+      return scene;
+    },
+  };
+
+  // ── Цикл ────────────────────────────────────────────────────────────────
+
+  private readonly loop = (now: number) => {
+    const dt = (now - this.lastFrame) / 1000;
+    this.lastFrame = now;
+    this.session.advance(dt);
+    this.lobby.tick(now, () => Math.random());
+    this.updateTransitions(now);
+    this.updateCountdown(now);
+    requestAnimationFrame(this.loop);
+  };
+
+  private updateTransitions(now: number): void {
+    // Голосование решило игру (таймером/рулеткой) — начать обратный отсчёт.
+    if (this.lobby.currentPhase === 'countdown' && this.countdownEndsAt === null && this.lobby.decidedGame) {
+      this.beginCountdown();
+      this.broadcastLobby();
+      this.renderLobby();
+    }
+    if (this.countdownEndsAt !== null && now >= this.countdownEndsAt && this.lobby.decidedGame) {
+      const gameId = this.lobby.decidedGame;
+      this.countdownEndsAt = null;
+      void this.startGame(gameId);
+    }
+    if (this.resultsEndsAt !== null && now >= this.resultsEndsAt) {
+      this.resultsEndsAt = null;
+      this.beginNextVoting();
+    }
+  }
+
+  private updateCountdown(now: number): void {
+    const el = this.root.querySelector<HTMLElement>('#countdown');
+    if (!el) return;
+    if (this.lobby.currentPhase === 'countdown' && this.countdownEndsAt !== null) {
+      el.hidden = false;
+      el.textContent = t('host.lobby.starting', { n: Math.max(1, Math.ceil((this.countdownEndsAt - now) / 1000)) });
+    } else {
+      el.hidden = true;
+    }
+  }
+
+  // ── Входящие сообщения ──────────────────────────────────────────────────
+
+  private handleMessage(playerId: PlayerId, msg: unknown): void {
+    if (!isEnvelope(msg)) return;
+    if (msg.v !== PROTOCOL_VERSION) {
+      this.sendError(playerId, 'badProtocol');
+      return;
+    }
+    switch (msg.kind) {
+      case 'hello':
+        this.handleHello(playerId, msg.payload);
+        break;
+      case 'lobby-action':
+        this.handleLobbyAction(playerId, msg.payload);
+        break;
+      case 'game-input':
+      case 'game-stream':
+        this.session.handleMessage(playerId, msg);
+        break;
+      default:
+        break;
+    }
+  }
+
+  private handleHello(playerId: PlayerId, payload: unknown): void {
+    const hello = parseHello(payload);
+    if (!hello) {
+      this.sendError(playerId, 'invalidMessage');
+      return;
+    }
+    const ref: PlayerRef = { id: playerId, name: hello.name, avatar: hello.avatar };
+    const already = this.lobby.snapshot().players.some((p) => p.id === playerId);
+    this.lobby.addPlayer(ref);
+    if (this.inGame) {
+      this.lobby.markSpectator(playerId);
+      this.session.setPlayers(this.lobby.activePlayers());
+    }
+    if (!already) {
+      this.transport.sendTo(
+        playerId,
+        makeEnvelope('welcome', { playerId, roomCode: this.roomCode, players: this.lobby.snapshot().players }),
+      );
+    }
+    this.broadcastLobby();
+    this.renderLobby();
+  }
+
+  private handleLobbyAction(playerId: PlayerId, payload: unknown): void {
+    if (!isRecord(payload)) return;
+    const action = asString(payload['action'], 'action');
+    switch (action) {
+      case 'vote': {
+        const gameId = payload['gameId'];
+        this.lobby.castVote(playerId, typeof gameId === 'string' ? gameId : null);
+        this.broadcastLobby();
+        this.renderLobby();
+        break;
+      }
+      case 'abstain':
+        this.lobby.castVote(playerId, null);
+        this.broadcastLobby();
+        this.renderLobby();
+        break;
+      case 'skip':
+        if (this.isPhoneDirector(playerId)) this.directorSkip();
+        break;
+      case 'start':
+        if (this.isPhoneDirector(playerId)) this.directorStartVoting();
+        break;
+      case 'force':
+        if (this.isPhoneDirector(playerId) && typeof payload['gameId'] === 'string') {
+          this.directorForce(payload['gameId']);
+        }
+        break;
+      default:
+        break;
+    }
+  }
+
+  private handleLeave(playerId: PlayerId): void {
+    this.transport.remove(playerId);
+    const existed = this.lobby.snapshot().players.some((p) => p.id === playerId);
+    this.lobby.removePlayer(playerId);
+    if (existed) {
+      if (this.inGame) this.session.setPlayers(this.lobby.activePlayers());
+      this.broadcastLobby();
+      this.renderLobby();
+    }
+  }
+
+  private sendError(playerId: PlayerId, code: string): void {
+    this.transport.sendTo(playerId, makeEnvelope('error', { code, message: t(`error.${code}`) }));
+  }
+
+  private broadcastLobby(): void {
+    this.transport.broadcast(makeEnvelope('lobby-state', this.lobby.snapshot()));
+  }
+
+  // ── Ведущий (хост-устройство и телефон-пульт) ──────────────────────────
+
+  private isPhoneDirector(playerId: PlayerId): boolean {
+    return this.lobby.snapshot().directorId === playerId;
+  }
+
+  private directorStartVoting(): void {
+    if (this.lobby.currentPhase === 'waiting' || this.lobby.currentPhase === 'results') {
+      this.lobby.beginVoting(games);
+      this.broadcastLobby();
+      this.renderLobby();
+    }
+  }
+
+  private directorSkip(): void {
+    if (this.lobby.currentPhase === 'voting' && this.lobby.skipVote(() => Math.random())) {
+      this.beginCountdown();
+      this.broadcastLobby();
+      this.renderLobby();
+    }
+  }
+
+  private directorForce(gameId: string): void {
+    this.lobby.forcePick(gameId);
+    this.beginCountdown();
+    this.broadcastLobby();
+    this.renderLobby();
+  }
+
+  private directorKick(playerId: PlayerId): void {
+    this.transport.remove(playerId);
+    this.lobby.kick(playerId);
+    this.broadcastLobby();
+    this.renderLobby();
+  }
+
+  private setDirector(playerId: PlayerId): void {
+    this.lobby.setDirector(playerId);
+    this.broadcastLobby();
+    this.renderLobby();
+  }
+
+  private beginCountdown(): void {
+    this.countdownEndsAt = performance.now() + COUNTDOWN_MS;
+  }
+
+  private beginNextVoting(): void {
+    this.lobby.beginVoting(games);
+    this.broadcastLobby();
+    this.renderLobby();
+  }
+
+  // ── Игровой цикл ────────────────────────────────────────────────────────
+
+  private async startGame(gameId: string): Promise<void> {
+    const entry = (games as Record<string, GameEntry>)[gameId];
+    if (!entry) {
+      this.beginNextVoting();
+      return;
+    }
+    this.inGame = true;
+    this.renderLobby();
+    try {
+      this.session.setPlayers(this.lobby.activePlayers());
+      await this.session.startGame(entry, randomSeed());
+      this.transport.broadcast(makeEnvelope('game-start', { gameId }));
+      this.renderHud();
+    } catch (err) {
+      console.error('[host] game failed', err);
+      this.abortGame({ reason: 'aborted' });
+    }
+  }
+
+  private handleGameEnd(result: EndResult): void {
+    const winner = topScorePlayer(result.scores);
+    this.lobby.recordResult(result.scores, winner);
+    const scene = this.gameScene;
+    this.gameScene = null;
+    this.session.reset();
+    if (scene) this.sceneManager.clearGameScene(scene);
+    this.sceneManager.showStub();
+
+    this.inGame = false;
+    this.announceText = null;
+    this.timerText = null;
+    this.transport.broadcast(makeEnvelope('game-end', { scores: result.scores, winner, reason: result.reason }));
+    this.resultsEndsAt = performance.now() + RESULT_SHOW_MS;
+    this.broadcastLobby();
+    this.renderLobby();
+    this.renderHud();
+  }
+
+  private abortGame(reason: { reason: 'completed' | 'aborted' }): void {
+    const result: EndResult = { scores: {}, reason: reason.reason };
+    this.handleGameEnd(result);
+  }
+
+  // ── UI ──────────────────────────────────────────────────────────────────
+
+  private renderShell(): void {
     this.root.innerHTML = `
       <header class="topbar">
         <div class="brand">${t('app.name')}</div>
         <div class="version">${t('app.version', { version: __APP_VERSION__ })}</div>
         <div class="spacer"></div>
-        <button id="changelog-btn" class="btn secondary">${t('host.changelog')}</button>
+        <button class="btn secondary" data-act="changelog">${t('host.changelog')}</button>
       </header>
       <main class="host-layout">
         <section class="panel">
           <h2>${t('host.room.title')}</h2>
-          <p><span class="room-code">${code}</span></p>
+          <p><span class="room-code">${this.roomCode}</span></p>
           <p class="muted">${t('host.room.scan')}</p>
           <canvas id="qr-canvas"></canvas>
         </section>
-        <section class="panel">
-          <h2 id="players-title">${t('host.players.title', { count: 0 })}</h2>
-          <ul id="players-list" class="players-list"></ul>
-          <p id="empty-hint" class="muted">${t('host.noPlayers')}</p>
-        </section>
+        <section class="panel lobby-panel" id="lobby-panel"></section>
       </main>
+      <div id="countdown" class="countdown" hidden></div>
+      <div id="game-hud" class="game-hud" hidden></div>
     `;
   }
 
@@ -96,89 +383,148 @@ export class HostApp {
     await QRCode.toCanvas(canvas, url, { width: 220, margin: 1 });
   }
 
-  private bindChangelog(): void {
-    const btn = this.root.querySelector<HTMLButtonElement>('#changelog-btn');
-    btn?.addEventListener('click', () => openChangelogDialog(this.root, __APP_VERSION__));
-    if (isNewVersion(__APP_VERSION__)) {
-      openChangelogDialog(this.root, __APP_VERSION__);
-    }
-  }
-
-  private renderPlayers(): void {
-    const list = this.root.querySelector<HTMLUListElement>('#players-list');
-    const title = this.root.querySelector<HTMLElement>('#players-title');
-    const hint = this.root.querySelector<HTMLElement>('#empty-hint');
-    if (!list || !title) return;
-
-    title.textContent = t('host.players.title', { count: this.players.size });
-    list.replaceChildren();
-    for (const player of this.players.values()) {
-      const li = document.createElement('li');
-      const avatar = document.createElement('span');
-      avatar.className = 'avatar';
-      avatar.textContent = player.avatar;
-      const name = document.createElement('span');
-      name.textContent = player.name;
-      li.append(avatar, name);
-      list.appendChild(li);
-    }
-    if (hint) hint.style.display = this.players.size === 0 ? '' : 'none';
-  }
-
-  private handleMessage(playerId: string, msg: unknown): void {
-    if (!isEnvelope(msg)) return;
-    if (msg.v !== PROTOCOL_VERSION) {
-      this.sendError(playerId, 'badProtocol');
-      return;
-    }
-    switch (msg.kind) {
-      case 'hello':
-        this.handleHello(playerId, msg.payload);
+  private readonly onActionClick = (ev: MouseEvent): void => {
+    const el = (ev.target as HTMLElement).closest<HTMLElement>('[data-act]');
+    if (!el) return;
+    const act = el.getAttribute('data-act');
+    const id = el.getAttribute('data-id');
+    switch (act) {
+      case 'changelog':
+        openChangelogDialog(this.root, __APP_VERSION__);
         break;
+      case 'start':
+        this.directorStartVoting();
+        break;
+      case 'skip':
+        this.directorSkip();
+        break;
+      case 'force':
+        if (id) this.directorForce(id);
+        break;
+      case 'kick':
+        if (id) this.directorKick(id);
+        break;
+      case 'director':
+        if (id) this.setDirector(id);
+        break;
+      case 'next':
+        this.resultsEndsAt = null;
+        this.beginNextVoting();
+        break;
+      case 'duration': {
+        const value = Number((el as HTMLSelectElement).value);
+        if (Number.isFinite(value)) this.lobby.configure({ voteDurationMs: value });
+        break;
+      }
       default:
-        // 001: лобби-действия и игровой ввод маршрутизируются позже (003/002)
         break;
     }
+  };
+
+  private gameTitle(gameId: string | null): string {
+    if (!gameId) return '—';
+    const entry = (games as Record<string, GameEntry>)[gameId];
+    return entry ? t(entry.meta.titleKey) : gameId;
   }
 
-  private handleHello(playerId: string, payload: unknown): void {
-    const hello = parseHello(payload);
-    if (!hello) {
-      this.sendError(playerId, 'invalidMessage');
+  private renderLobby(): void {
+    const snap = this.lobby.snapshot();
+    const panel = this.root.querySelector<HTMLElement>('#lobby-panel');
+    if (!panel) return;
+
+    if (this.inGame) {
+      panel.innerHTML = `<h2>${this.gameTitle(this.lobby.decidedGame)}</h2><p class="muted">${t('phone.waiting')}</p>`;
       return;
     }
-    if (this.players.has(playerId)) return;
 
-    this.players.set(playerId, { id: playerId, name: hello.name, avatar: hello.avatar });
-    this.transport.sendTo(
-      playerId,
-      makeEnvelope('welcome', {
-        playerId,
-        roomCode: this.roomCode,
-        players: [...this.players.values()],
-      }),
-    );
-    this.broadcastLobby();
-    this.renderPlayers();
-  }
+    const players = snap.players
+      .map(
+        (p) => `<li>
+          <span class="avatar">${escapeHtml(p.avatar)}</span>
+          <span>${escapeHtml(p.name)}${p.id === snap.directorId ? ' · 🎛️' : ''}${snap.spectators.includes(p.id) ? ' · 👁' : ''}</span>
+          <span class="spacer"></span>
+          <button class="btn tiny" data-act="kick" data-id="${p.id}">✕</button>
+          <button class="btn tiny secondary" data-act="director" data-id="${p.id}">🎛️</button>
+        </li>`,
+      )
+      .join('');
 
-  private handleLeave(playerId: string): void {
-    this.transport.remove(playerId);
-    if (this.players.delete(playerId)) {
-      this.broadcastLobby();
-      this.renderPlayers();
+    let phaseHtml: string;
+    switch (snap.phase) {
+      case 'waiting':
+        phaseHtml = `<h2>${t('host.waiting')}</h2>
+          <p class="muted">${t('host.room.scan')}</p>
+          <button class="btn" data-act="start">${t('host.lobby.director.countdown')}</button>`;
+        break;
+      case 'voting':
+        phaseHtml = this.renderVoting(snap);
+        break;
+      case 'countdown':
+        phaseHtml = `<h2>${t('host.lobby.vote.soon')} <strong>${escapeHtml(this.gameTitle(snap.nextGameId))}</strong></h2>`;
+        break;
+      case 'results':
+        phaseHtml = this.renderResults();
+        break;
     }
+
+    panel.innerHTML = `
+      <h2>${t('host.players.title', { count: snap.players.length })}</h2>
+      <ul class="players-list">${players || `<li class="muted">${t('host.noPlayers')}</li>`}</ul>
+      <div class="phase-section">${phaseHtml}</div>
+    `;
   }
 
-  private broadcastLobby(): void {
-    this.lobby.players = [...this.players.values()];
-    this.transport.broadcast(makeEnvelope('lobby-state', this.lobby));
+  private renderVoting(snap: LobbyState): string {
+    if (snap.options.length === 0) {
+      return `<h2>${t('host.lobby.vote.title')}</h2><p class="muted">${t('host.lobby.noEligible')}</p>`;
+    }
+    const active = this.lobby.activePlayers().length || 1;
+    const bars = snap.options
+      .map((o) => {
+        const count = Object.values(snap.votes).filter((v) => v === o.gameId).length;
+        const pct = Math.round((count / active) * 100);
+        return `<button class="vote-option${o.beta ? ' beta' : ''}" data-act="force" data-id="${o.gameId}">
+          <span>${escapeHtml(t(o.titleKey))}${o.beta ? ' <em>beta</em>' : ''}</span>
+          <span class="bar"><span class="fill" style="width:${pct}%"></span></span>
+          <span class="count">${count}</span>
+        </button>`;
+      })
+      .join('');
+
+    const select = `<select data-act="duration">
+      <option value="10000">10 с</option>
+      <option value="15000" selected>15 с</option>
+      <option value="20000">20 с</option>
+      <option value="30000">30 с</option>
+    </select>`;
+
+    return `<h2>${t('host.lobby.vote.title')}</h2>
+      <div class="vote-list">${bars}</div>
+      <div class="director-row">${select} <button class="btn secondary" data-act="skip">${t('host.lobby.director.skip')}</button></div>`;
   }
 
-  private sendError(playerId: string, code: string): void {
-    this.transport.sendTo(
-      playerId,
-      makeEnvelope('error', { code, message: t(`error.${code}`) }),
-    );
+  private renderResults(): string {
+    const standings = this.lobby
+      .standings()
+      .map(
+        (s, i) => `<li><span class="rank">${i + 1}.</span>
+          <span class="avatar">${escapeHtml(s.player.avatar)}</span>
+          <span>${escapeHtml(s.player.name)}</span>
+          <span class="spacer"></span><span class="score">${s.score}</span></li>`,
+      )
+      .join('');
+
+    return `<h2>${t('host.lobby.standings')}</h2>
+      <ol class="standings">${standings || `<li class="muted">${t('host.noPlayers')}</li>`}</ol>
+      <button class="btn" data-act="next">${t('host.lobby.results.next')}</button>`;
+  }
+
+  private renderHud(): void {
+    const hud = this.root.querySelector<HTMLElement>('#game-hud');
+    if (!hud) return;
+    const hasContent = this.announceText !== null || this.timerText !== null;
+    hud.hidden = !hasContent || !this.inGame;
+    hud.innerHTML = `${this.announceText ? `<p class="announce">${escapeHtml(this.announceText)}</p>` : ''}
+      ${this.timerText ? `<p class="timer">${escapeHtml(this.timerText)}</p>` : ''}`;
   }
 }
