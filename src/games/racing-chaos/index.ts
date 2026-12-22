@@ -63,7 +63,7 @@ function buildScene(s: Scene, playerIds: string[]): void {
         continue;
       }
       mesh.setEnabled(true);
-      const angle = (r.s / 100) * Math.PI * 2;
+      const angle = (r.s / b.trackLength) * Math.PI * 2;
       mesh.position.x = Math.cos(angle) * RING_RADIUS;
       mesh.position.z = Math.sin(angle) * RING_RADIUS;
     }

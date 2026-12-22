@@ -15,6 +15,7 @@ export interface RacerState {
 export interface RacingBroadcast {
   phase: RacingPhase;
   totalLaps: number;
+  trackLength: number;
   racers: RacerState[];
   scores: ScoreMap;
   winner: PlayerId | null;
@@ -132,32 +133,33 @@ export class RacingLogic {
 
   tick(dt: number): void {
     if (this.phase !== 'running') return;
-    tickSlowMo(this.slowMo, dt);
+    const scale = tickSlowMo(this.slowMo, dt);
+    const simDt = dt * scale;
 
     const avg = this.racers.reduce((sum, r) => sum + r.s, 0) / Math.max(1, this.racers.length);
 
     for (const r of this.racers) {
       // автогаз + ускорение до максимума
-      r.speed += this.config.autoAccel * dt;
+      r.speed += this.config.autoAccel * simDt;
       if (r.speed > this.config.maxSpeed) r.speed = this.config.maxSpeed;
       // rubber-banding: отстающие слегка быстрее
       const lag = (avg - r.s) / this.config.trackLength;
-      r.speed *= 1 + this.config.rubberBand * lag * dt;
+      r.speed *= 1 + this.config.rubberBand * lag * simDt;
       // предмет/буст
       if (r.boostTime > 0) {
-        r.boostTime -= dt;
-        r.speed += this.config.itemBoost * dt;
+        r.boostTime -= simDt;
+        r.speed += this.config.itemBoost * simDt;
       }
-      if (r.itemCooldown > 0) r.itemCooldown -= dt;
+      if (r.itemCooldown > 0) r.itemCooldown -= simDt;
 
-      r.s += r.speed * dt;
+      r.s += r.speed * simDt;
       if (r.s >= this.config.trackLength) {
         r.s -= this.config.trackLength;
         r.lap += 1;
       }
     }
 
-    this.eventTimer -= dt;
+    this.eventTimer -= simDt;
     if (this.eventTimer <= 0) {
       this.triggerEvent();
       this.eventTimer = this.config.eventIntervalSec;
@@ -173,6 +175,7 @@ export class RacingLogic {
     return {
       phase: this.phase,
       totalLaps: this.config.totalLaps,
+      trackLength: this.config.trackLength,
       racers: this.racers.map((r) => ({ id: r.id, s: r.s, speed: r.speed, lap: r.lap, boostTime: r.boostTime })),
       scores: { ...this.scores },
       winner: this.winner,
