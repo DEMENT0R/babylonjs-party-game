@@ -9,6 +9,7 @@ import type { SnowboardPrivate } from '@/games/snowboard-crash/logic';
 import type { CharadesPrivate } from '@/games/charades/logic';
 import type { HotBombPrivate } from '@/games/hot-bomb/logic';
 import type { TowerPrivate } from '@/games/tower/logic';
+import type { BridgeBroadcast, BridgePrivate } from '@/games/bridge-disaster/logic';
 import { renderStrokesSvg } from '@/shared/svg';
 import { escapeHtml } from '@/shared/dom';
 import { t } from '@/core/i18n';
@@ -49,6 +50,8 @@ export function renderGameUi(
       return renderHotBomb(privateState as HotBombPrivate);
     case 'tower':
       return renderTower(privateState as TowerPrivate);
+    case 'bridge-disaster':
+      return renderBridge(broadcast as BridgeBroadcast, privateState as BridgePrivate);
     default:
       return `<p class="muted">${t('phone.waiting')}</p>`;
   }
@@ -272,4 +275,19 @@ function renderTower(p: TowerPrivate): string {
   }
   if (p.isMyTurn) return `<button class="btn full" data-act="tower-tap">${t('game.tower.tap')}</button>`;
   return `<p class="muted">${t('game.tower.waiting')}</p>`;
+}
+
+function renderBridge(b: BridgeBroadcast, p: BridgePrivate): string {
+  if (p.phase === 'finished' || p.phase === 'testing') {
+    const result = b.testResult === 'pass' ? t('game.bridge-disaster.pass') : t('game.bridge-disaster.fail');
+    return `<h2>${result}</h2><p class="muted">${t('phone.waiting')}</p>`;
+  }
+  if (p.phase === 'building') {
+    if (p.isMyTurn) return `<button class="btn full" data-act="bridge-place">${t('game.bridge-disaster.place')}</button>`;
+    return `<p class="muted">${t('game.bridge-disaster.waiting')}</p>`;
+  }
+  if (p.myBet) return `<p class="muted">${t('game.bridge-disaster.betted')}</p>`;
+  return `<h2>${t('game.bridge-disaster.bet')}</h2>
+    <button class="vote-btn" data-act="bridge-bet" data-id="0">${t('game.bridge-disaster.pass')}</button>
+    <button class="vote-btn" data-act="bridge-bet" data-id="1">${t('game.bridge-disaster.fail')}</button>`;
 }

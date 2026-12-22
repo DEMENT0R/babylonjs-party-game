@@ -164,6 +164,15 @@ export const ru: Record<string, string> = {
   'game.tower.tap': 'Поставить блок',
   'game.tower.waiting': 'Ход другого…',
 
+  // Мост-катастрофа
+  'game.bridge-disaster.title': 'Мост-катастрофа',
+  'game.bridge-disaster.place': 'Добавить секцию',
+  'game.bridge-disaster.waiting': 'Ход другого…',
+  'game.bridge-disaster.bet': 'Доедет манекен?',
+  'game.bridge-disaster.betted': 'Ставка принята',
+  'game.bridge-disaster.pass': 'Доехал!',
+  'game.bridge-disaster.fail': 'Упал!',
+
   // Ошибки
   'error.badProtocol': 'Несовместимая версия протокола',
   'error.invalidMessage': 'Некорректное сообщение',

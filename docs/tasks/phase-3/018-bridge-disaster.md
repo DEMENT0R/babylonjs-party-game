@@ -1,7 +1,7 @@
 # 018 — «Мост-катастрофа»
 
-Status: todo
-Owner: unassigned
+Status: done
+Owner: agent-main
 Milestone: Фаза 3
 Depends on: 017
 Model: opencode-go/deepseek-v4-pro
@@ -19,8 +19,13 @@ Links: docs/DESIGN.md §7.3
 - [ ] conformance-тест + свои тесты (мост/манекен/ставки)
 
 ## Прогресс / Handoff
+- 2026-12-23 agent-main: `games/bridge-disaster` (index+schema+meta+logic). По очереди добавляют секции моста (тайминг-тап, крен), затем ставки «доедет/не доедет», манекен-тестер: доехал или рэгдолл-падение. Переиспользует физику крена из 017. Ввод кнопка/выбор; 3D-сцена (секции моста, манекен). Игра — отдельный чанк.
 
 ## Проверки
+- `check:contract` — зелёный (conformance покрывает bridge-disaster)
+- тесты `games/bridge-disaster` — 4 зелёных (секции/ставки/успех/перекос)
+- `npm run check` — 97 зелёных
+- `npm run build` — зелёный (bridge-disaster — отдельный чанк)
 
 ## Блокеры
 - —

@@ -460,6 +460,12 @@ export class PhoneApp {
       case 'tower-tap':
         this.sendGameInput({ kind: 'button' });
         break;
+      case 'bridge-place':
+        this.sendGameInput({ kind: 'button' });
+        break;
+      case 'bridge-bet':
+        if (id !== null) this.sendGameInput({ kind: 'select', index: Number(id) });
+        break;
       case 'rematch':
         this.send('lobby-action', { action: 'rematch' });
         break;
