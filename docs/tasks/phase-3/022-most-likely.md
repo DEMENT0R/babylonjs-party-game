@@ -1,7 +1,7 @@
 # 022 — «Кто из нас?»
 
-Status: todo
-Owner: unassigned
+Status: done
+Owner: agent-main
 Milestone: Фаза 3 (доп.)
 Depends on: 002
 Model: opencode-go/deepseek-v4-pro
@@ -18,8 +18,13 @@ Links: docs/DESIGN.md §7.3
 - [ ] conformance-тест + свои тесты (голосование/большинство/очки)
 
 ## Прогресс / Handoff
+- 2026-12-23 agent-main: `games/most-likely` (index+schema+meta+logic). Суперлативы «Кто из нас…»: голосование за игрока, большинство побеждает; очки победителю и угадавшим большинство. ТВ-рендер + телефонный UI. Игра — отдельный чанк.
 
 ## Проверки
+- `check:contract` — зелёный (conformance покрывает most-likely)
+- тесты `games/most-likely` — 3 зелёных (большинство/очки/раунды)
+- `npm run check` — 118 зелёных
+- `npm run build` — зелёный (most-likely — отдельный чанк)
 
 ## Блокеры
 - —

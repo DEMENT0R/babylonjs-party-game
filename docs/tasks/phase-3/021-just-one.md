@@ -1,7 +1,7 @@
 # 021 — «Одно слово»
 
-Status: todo
-Owner: unassigned
+Status: done
+Owner: agent-main
 Milestone: Фаза 3 (доп.)
 Depends on: 002, 004
 Model: opencode-go/deepseek-v4-pro
@@ -19,8 +19,13 @@ Links: docs/DESIGN.md §7.3
 - [ ] conformance-тест + свои тесты (дедуп/очки/ротация)
 
 ## Прогресс / Handoff
+- 2026-12-23 agent-main: `games/just-one` (index+schema+meta+logic). Кооп в духе Just One: слово скрыто от отгадывающего, подсказки по одному слову, дедуп дубликатов/совпадений со словом, очки отгадавшему и авторам выживших подсказок; ротация. ТВ-рендер + телефонный UI. Игра — отдельный чанк.
 
 ## Проверки
+- `check:contract` — зелёный (conformance покрывает just-one)
+- тесты `games/just-one` — 5 зелёных (скрытость/дедуп/очки/ротация)
+- `npm run check` — 118 зелёных
+- `npm run build` — зелёный (just-one — отдельный чанк)
 
 ## Блокеры
 - —

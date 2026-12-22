@@ -198,6 +198,27 @@ export const ru: Record<string, string> = {
   'stats.ach.century': '100 очков за игру',
   'stats.ach.all-rounder': 'Сыграл в 5 разных игр',
 
+  // Тривия
+  'game.trivia.title': 'Тривия',
+  'game.trivia.correct': 'Верно!',
+  'game.trivia.wrong': 'Мимо',
+
+  // Одно слово
+  'game.just-one.title': 'Одно слово',
+  'game.just-one.word': 'Слово: {word}',
+  'game.just-one.cluePlaceholder': 'Одна подсказка…',
+  'game.just-one.submitClue': 'Отправить',
+  'game.just-one.guessPlaceholder': 'Твоя догадка…',
+  'game.just-one.submitGuess': 'Угадать',
+  'game.just-one.correct': 'Угадал!',
+  'game.just-one.wrong': 'Не угадал',
+  'game.just-one.guesserClue': 'Закрой глаза — ты отгадываешь',
+  'game.just-one.guessing': 'отгадывает…',
+
+  // Кто из нас
+  'game.most-likely.title': 'Кто из нас?',
+  'game.most-likely.winner': 'Победитель',
+
   // Ошибки
   'error.badProtocol': 'Несовместимая версия протокола',
   'error.invalidMessage': 'Некорректное сообщение',

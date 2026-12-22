@@ -1,7 +1,7 @@
 # 020 — «Тривия»
 
-Status: todo
-Owner: unassigned
+Status: done
+Owner: agent-main
 Milestone: Фаза 3 (доп.)
 Depends on: 002, 004
 Model: opencode-go/deepseek-v4-pro
@@ -18,8 +18,13 @@ Links: docs/DESIGN.md §7.3
 - [ ] conformance-тест + свои тесты (очки/скорость/раунды)
 
 ## Прогресс / Handoff
+- 2026-12-23 agent-main: `games/trivia` (index+schema+meta+logic). Викторина: вопрос + 4 варианта, выбор на телефоне, очки за верный + бонус первому верному; банк из 8 вопросов. ТВ-рендер + телефонный UI. Игра — отдельный чанк.
 
 ## Проверки
+- `check:contract` — зелёный (conformance покрывает trivia)
+- тесты `games/trivia` — 3 зелёных (очки/скорость/раунды)
+- `npm run check` — 118 зелёных
+- `npm run build` — зелёный (trivia — отдельный чанк)
 
 ## Блокеры
 - —

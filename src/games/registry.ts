@@ -13,6 +13,9 @@ import { meta as hotBombMeta } from './hot-bomb/meta';
 import { meta as towerMeta } from './tower/meta';
 import { meta as bridgeDisasterMeta } from './bridge-disaster/meta';
 import { meta as keepyUppyMeta } from './keepy-uppy/meta';
+import { meta as triviaMeta } from './trivia/meta';
+import { meta as justOneMeta } from './just-one/meta';
+import { meta as mostLikelyMeta } from './most-likely/meta';
 
 /**
  * Точка входа игры в ростер (§8.5). `meta` — статическая сводка для фильтра
@@ -37,6 +40,9 @@ export const games = {
   tower: { load: () => import('./tower'), meta: towerMeta },
   'bridge-disaster': { load: () => import('./bridge-disaster'), meta: bridgeDisasterMeta },
   'keepy-uppy': { load: () => import('./keepy-uppy'), meta: keepyUppyMeta },
+  trivia: { load: () => import('./trivia'), meta: triviaMeta },
+  'just-one': { load: () => import('./just-one'), meta: justOneMeta },
+  'most-likely': { load: () => import('./most-likely'), meta: mostLikelyMeta },
 } satisfies Record<string, GameEntry>;
 
 export type GameId = keyof typeof games;

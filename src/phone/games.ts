@@ -11,6 +11,9 @@ import type { HotBombPrivate } from '@/games/hot-bomb/logic';
 import type { TowerPrivate } from '@/games/tower/logic';
 import type { BridgeBroadcast, BridgePrivate } from '@/games/bridge-disaster/logic';
 import type { KeepyPrivate } from '@/games/keepy-uppy/logic';
+import type { TriviaBroadcast, TriviaPrivate } from '@/games/trivia/logic';
+import type { JustOneBroadcast, JustOnePrivate } from '@/games/just-one/logic';
+import type { MostLikelyBroadcast, MostLikelyPrivate } from '@/games/most-likely/logic';
 import { renderStrokesSvg } from '@/shared/svg';
 import { escapeHtml } from '@/shared/dom';
 import { t } from '@/core/i18n';
@@ -55,6 +58,12 @@ export function renderGameUi(
       return renderBridge(broadcast as BridgeBroadcast, privateState as BridgePrivate);
     case 'keepy-uppy':
       return renderKeepy(privateState as KeepyPrivate);
+    case 'trivia':
+      return renderTrivia(broadcast as TriviaBroadcast, privateState as TriviaPrivate, nameOf);
+    case 'just-one':
+      return renderJustOne(broadcast as JustOneBroadcast, privateState as JustOnePrivate, nameOf);
+    case 'most-likely':
+      return renderMostLikely(broadcast as MostLikelyBroadcast, privateState as MostLikelyPrivate, nameOf);
     default:
       return `<p class="muted">${t('phone.waiting')}</p>`;
   }
@@ -302,4 +311,56 @@ function renderKeepy(p: KeepyPrivate): string {
   return `<p class="muted">${t('game.keepy-uppy.hint')}</p>
     <div id="tilt-pad" class="tilt-pad"><div id="tilt-dot" class="tilt-dot"></div></div>
     <p class="muted">${t('game.keepy-uppy.touches', { n: p.touches })}</p>`;
+}
+
+function renderTrivia(b: TriviaBroadcast, p: TriviaPrivate, nameOf: NameOf): string {
+  if (p.phase === 'answering') {
+    if (p.hasAnswered) return `<p class="muted">${t('phone.waiting')}</p>`;
+    return `<p>${escapeHtml(b.question)}</p>
+      <div class="vote-list">${b.options
+        .map((o, i) => `<button class="vote-btn" data-act="trivia-answer" data-id="${i}">${escapeHtml(o)}</button>`)
+        .join('')}</div>`;
+  }
+  const result = p.correct ? t('game.trivia.correct') : t('game.trivia.wrong');
+  return `<h2>${result}</h2>
+    <p>${escapeHtml(b.options[b.correctIndex ?? 0] ?? '')}</p>
+    <ul class="standings">${standingsRows(b.scores, nameOf)}</ul>`;
+}
+
+function renderJustOne(b: JustOneBroadcast, p: JustOnePrivate, nameOf: NameOf): string {
+  if (p.phase === 'finished') {
+    return `<h2>${t('host.lobby.results.title')}</h2><p class="muted">${t('phone.waiting')}</p>`;
+  }
+  if (p.phase === 'clue') {
+    if (p.isGuesser) return `<p class="muted">${t('game.just-one.guesserClue')}</p>`;
+    if (p.hasSubmittedClue) return `<p class="muted">${t('phone.waiting')}</p>`;
+    return `<p>${t('game.just-one.word', { word: escapeHtml(p.word ?? '') })}</p>
+      <input id="answer-input" type="text" maxlength="40" placeholder="${t('game.just-one.cluePlaceholder')}" autocomplete="off" />
+      <button class="btn full" data-act="submit-answer">${t('game.just-one.submitClue')}</button>`;
+  }
+  if (p.phase === 'guess') {
+    if (!p.isGuesser) return `<p class="muted">${t('phone.waiting')}</p>`;
+    return `<p>${b.clues.map((c) => escapeHtml(c)).join(' · ')}</p>
+      <input id="guess-input" type="text" maxlength="40" placeholder="${t('game.just-one.guessPlaceholder')}" autocomplete="off" />
+      <button class="btn full" data-act="submit-guess">${t('game.just-one.submitGuess')}</button>`;
+  }
+  const result = b.correct ? t('game.just-one.correct') : t('game.just-one.wrong');
+  return `<h2>${result}</h2><p><strong>${escapeHtml(b.word ?? '')}</strong></p>
+    <ul class="standings">${standingsRows(b.scores, nameOf)}</ul>`;
+}
+
+function renderMostLikely(b: MostLikelyBroadcast, p: MostLikelyPrivate, nameOf: NameOf): string {
+  if (p.phase === 'finished') {
+    return `<h2>${t('host.lobby.results.title')}</h2><p class="muted">${t('phone.waiting')}</p>`;
+  }
+  if (p.phase === 'voting') {
+    if (p.hasVoted) return `<p class="muted">${t('phone.waiting')}</p>`;
+    const buttons = b.playerIds
+      .map((id, i) => `<button class="vote-btn" data-act="most-likely-vote" data-id="${i}">${escapeHtml(nameOf(id))}</button>`)
+      .join('');
+    return `<p>${escapeHtml(b.prompt)}</p><div class="vote-list">${buttons}</div>`;
+  }
+  const winners = b.winners.map((id) => escapeHtml(nameOf(id))).join(', ');
+  return `<h2>${t('game.most-likely.winner')}</h2><p>${winners}</p>
+    <ul class="standings">${standingsRows(b.scores, nameOf)}</ul>`;
 }

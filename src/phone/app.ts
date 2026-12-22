@@ -486,6 +486,12 @@ export class PhoneApp {
       case 'bridge-bet':
         if (id !== null) this.sendGameInput({ kind: 'select', index: Number(id) });
         break;
+      case 'trivia-answer':
+        if (id !== null) this.sendGameInput({ kind: 'select', index: Number(id) });
+        break;
+      case 'most-likely-vote':
+        if (id !== null) this.sendGameInput({ kind: 'select', index: Number(id) });
+        break;
       case 'rematch':
         this.send('lobby-action', { action: 'rematch' });
         break;
