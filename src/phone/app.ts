@@ -7,6 +7,7 @@ import { isRecord } from '@/shared/validate';
 import { escapeHtml } from '@/shared/dom';
 import { renderGameUi } from './games';
 import { t } from '@/core/i18n';
+import { loadStats, saveStats, recordGame, earnedAchievements, winRate, ACHIEVEMENTS } from './stats';
 
 const AVATARS = ['🦊', '🐸', '🐙', '🦄', '🐼', '🤖', '👽', '🐯', '🐨', '🦖', '🐳', '🍄'];
 const IDENTITY_KEY = 'bpg.identity';
@@ -53,6 +54,7 @@ export class PhoneApp {
   private broadcastState: unknown = null;
   private privateState: unknown = null;
   private lastRenderKey = '';
+  private stats = loadStats();
 
   constructor(private readonly root: HTMLElement) {}
 
@@ -116,10 +118,7 @@ export class PhoneApp {
         this.handleGameStart(msg.payload);
         break;
       case 'game-end':
-        this.currentGameId = null;
-        this.broadcastState = null;
-        this.privateState = null;
-        this.lastRenderKey = '';
+        this.handleGameEnd(msg.payload);
         break;
       case 'game-broadcast':
         this.broadcastState = msg.payload;
@@ -141,6 +140,23 @@ export class PhoneApp {
     if (isRecord(payload) && typeof payload['playerId'] === 'string') {
       this.playerId = payload['playerId'];
     }
+  }
+
+  private handleGameEnd(payload: unknown): void {
+    const gameId = this.currentGameId;
+    this.currentGameId = null;
+    this.broadcastState = null;
+    this.privateState = null;
+    this.lastRenderKey = '';
+    if (!isRecord(payload) || payload['reason'] === 'aborted') return;
+    const scores = payload['scores'];
+    if (!isRecord(scores)) return;
+    const myId = this.playerId;
+    if (!myId || typeof scores[myId] !== 'number') return;
+    const myScore = scores[myId] as number;
+    const won = payload['winner'] === myId;
+    this.stats = recordGame(this.stats, gameId ?? 'unknown', myScore, won);
+    saveStats(this.stats);
   }
 
   private handleLobby(payload: unknown): void {
@@ -179,6 +195,7 @@ export class PhoneApp {
       <input id="name-input" type="text" maxlength="24" placeholder="${t('phone.join.name')}" />
       <div class="avatar-row">${avatars}</div>
       <button id="join-btn" class="btn full">${t('phone.join.button')}</button>
+      <button class="btn secondary full" data-act="stats">${t('stats.button')}</button>
     </div></div>`;
 
     const input = this.root.querySelector<HTMLInputElement>('#name-input');
@@ -229,9 +246,12 @@ export class PhoneApp {
     const players = snap.players
       .map((p) => `<li><span class="avatar">${escapeHtml(p.avatar)}</span> <span>${escapeHtml(p.name)}</span></li>`)
       .join('');
+    const streak = this.stats.currentStreak >= 2 ? `<p class="muted">${t('stats.streak', { n: this.stats.currentStreak })}</p>` : '';
     return `<p>${t('phone.connected')}</p>
       <p class="muted">${isSpectator ? t('phone.spectator') : t('phone.waiting')}</p>
       ${players ? `<ul class="players-list">${players}</ul>` : ''}
+      ${streak}
+      <button class="btn secondary full" data-act="stats">${t('stats.button')}</button>
       ${isDirector ? `<button class="btn" data-act="start">${t('host.lobby.director.countdown')}</button>` : ''}`;
   }
 
@@ -469,6 +489,13 @@ export class PhoneApp {
       case 'rematch':
         this.send('lobby-action', { action: 'rematch' });
         break;
+      case 'stats':
+        this.renderStats();
+        break;
+      case 'stats-back':
+        if (this.lobby) this.renderLobby();
+        else this.renderJoinForm();
+        break;
       default:
         break;
     }
@@ -506,5 +533,45 @@ export class PhoneApp {
       <button id="retry-btn" class="btn">${t('common.back')}</button>
     </div></div>`;
     this.root.querySelector('#retry-btn')?.addEventListener('click', () => this.start());
+  }
+
+  private renderStats(): void {
+    const s = this.stats;
+    const earned = earnedAchievements(s);
+    const rows = Object.entries(s.byGame)
+      .sort(([, a], [, b]) => b.played - a.played)
+      .map(
+        ([gameId, g]) =>
+          `<li><span>${escapeHtml(t(`game.${gameId}.title`))}</span>
+            <span class="spacer"></span>
+            <span class="score">${g.played} · ${g.wins} 🏆 · ${g.bestScore}</span></li>`,
+      )
+      .join('');
+    const achRows = ACHIEVEMENTS.map((a) => {
+      const done = earned.includes(a.id);
+      return `<li class="${done ? 'earned' : ''}">${done ? '✅' : '⬜'} ${t(`stats.ach.${a.id}`)}</li>`;
+    }).join('');
+
+    const body =
+      s.gamesPlayed === 0
+        ? `<p class="muted">${t('stats.empty')}</p>`
+        : `<ul class="standings">
+            <li><span>${t('stats.gamesPlayed')}</span><span class="spacer"></span><span class="score">${s.gamesPlayed}</span></li>
+            <li><span>${t('stats.winRate', { n: winRate(s) })}</span></li>
+            <li><span>${t('stats.streak', { n: s.currentStreak })}</span></li>
+            <li><span>${t('stats.bestStreak', { n: s.bestStreak })}</span></li>
+            <li><span>${t('stats.bestScore', { n: s.bestScore })}</span></li>
+            <li><span>${t('stats.totalScore', { n: s.totalScore })}</span></li>
+          </ul>
+          <p class="muted">${t('stats.byGame')}</p>
+          <ul class="standings">${rows || `<li class="muted">${t('stats.empty')}</li>`}</ul>`;
+
+    this.root.innerHTML = `<div class="phone-wrap"><div class="phone-card">
+      <h2>${t('stats.title')}</h2>
+      ${body}
+      <p class="muted">${t('stats.achievements')}</p>
+      <ul class="standings">${achRows}</ul>
+      <button class="btn" data-act="stats-back">${t('stats.back')}</button>
+    </div></div>`;
   }
 }

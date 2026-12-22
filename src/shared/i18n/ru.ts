@@ -178,6 +178,26 @@ export const ru: Record<string, string> = {
   'game.keepy-uppy.hint': 'Держите мяч в воздухе!',
   'game.keepy-uppy.touches': 'Касаний: {n}',
 
+  // Статистика
+  'stats.title': 'Моя статистика',
+  'stats.button': '📊 Статистика',
+  'stats.gamesPlayed': 'Игр сыграно',
+  'stats.winRate': 'Побед: {n}%',
+  'stats.streak': 'Серия побед: {n}',
+  'stats.bestStreak': 'Лучшая серия: {n}',
+  'stats.bestScore': 'Лучший счёт: {n}',
+  'stats.totalScore': 'Всего очков: {n}',
+  'stats.byGame': 'По играм (игр · побед · лучший)',
+  'stats.achievements': 'Достижения',
+  'stats.back': 'Назад',
+  'stats.empty': 'Пока нет сыгранных игр',
+  'stats.ach.first-game': 'Первая игра',
+  'stats.ach.first-win': 'Первый выигрыш',
+  'stats.ach.streak-3': 'Серия из 3 побед',
+  'stats.ach.streak-5': 'Серия из 5 побед',
+  'stats.ach.century': '100 очков за игру',
+  'stats.ach.all-rounder': 'Сыграл в 5 разных игр',
+
   // Ошибки
   'error.badProtocol': 'Несовместимая версия протокола',
   'error.invalidMessage': 'Некорректное сообщение',
