@@ -61,7 +61,6 @@ export const ru: Record<string, string> = {
   'changelog.changed': 'Изменено',
   'changelog.fixed': 'Исправлено',
   'changelog.removed': 'Удалено',
-  'changelog.unreleased': 'Не выпущено',
 
   // Игры
   'game.dobivashka.title': 'Добивашка',

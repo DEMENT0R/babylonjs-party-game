@@ -73,7 +73,8 @@ export function markVersionSeen(version: string): void {
 }
 
 export function changelogEntries(): ChangelogEntry[] {
-  return parseChangelog(changelogRaw);
+  // `[Unreleased]` — служебная секция Keep a Changelog; игроку показываем только релизы.
+  return parseChangelog(changelogRaw).filter((entry) => entry.version.toLowerCase() !== 'unreleased');
 }
 
 /** Рендерит модальный диалог «Что нового». Возвращает закрывающую функцию. */
@@ -119,10 +120,7 @@ function renderEntry(entry: ChangelogEntry): HTMLElement {
   block.className = 'changelog-entry';
 
   const title = document.createElement('h3');
-  const isUnreleased = entry.version.toLowerCase() === 'unreleased';
-  title.textContent = isUnreleased
-    ? t('changelog.unreleased')
-    : `v${entry.version}${entry.date ? ` — ${entry.date}` : ''}`;
+  title.textContent = `v${entry.version}${entry.date ? ` — ${entry.date}` : ''}`;
   block.appendChild(title);
 
   for (const section of entry.sections) {
