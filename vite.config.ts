@@ -2,6 +2,8 @@ import { defineConfig, type Plugin } from 'vite';
 import { resolve } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
+import { WebSocketServer } from 'ws';
+import { attachSignalServer } from './src/signal/server';
 
 const pkg = JSON.parse(
   readFileSync(resolve(import.meta.dirname, 'package.json'), 'utf-8'),
@@ -52,9 +54,28 @@ function lanHostsPlugin(): Plugin {
   };
 }
 
+/**
+ * Локальный сигналинг (LAN-режим): WebSocket `/signal` на dev-сервере,
+ * чтобы телефоны находили комнату без интернета и PeerJS-облака.
+ */
+function signalingPlugin(): Plugin {
+  return {
+    name: 'local-signaling',
+    configureServer(server) {
+      const wss = new WebSocketServer({ noServer: true });
+      attachSignalServer(wss);
+      server.httpServer?.on('upgrade', (req, socket, head) => {
+        if (req.url?.split('?')[0] === '/signal') {
+          wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
+        }
+      });
+    },
+  };
+}
+
 export default defineConfig({
   base: '/babylonjs-party-game/',
-  plugins: [lanHostsPlugin()],
+  plugins: [lanHostsPlugin(), signalingPlugin()],
   resolve: {
     alias: {
       '@': resolve(import.meta.dirname, 'src'),
