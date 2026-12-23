@@ -1,7 +1,19 @@
 import type { SignalingMessage, SignalingPeer } from './signaling';
 import type { ConnectionMode } from '@/shared/connection-mode';
+import { t } from '@/core/i18n';
 
 const STUN_GOOGLE = 'stun:stun.l.google.com:19302';
+
+/**
+ * Публичный TURN самого PeerJS (тот же, что он использует для своего
+ * сигнального соединения). STUN лишь сообщает свой адрес: если оба устройства
+ * за NAT/мобильным оператором, без релея данные не пойдут.
+ */
+const TURN_PEERJS: RTCIceServer = {
+  urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'],
+  username: 'peerjs',
+  credential: 'peerjsp',
+};
 
 /** TURN-серверы из конфига сборки (`VITE_TURN_URLS` через запятую, имя/пароль — `VITE_TURN_USERNAME`/`VITE_TURN_CREDENTIAL`). */
 function turnServers(): RTCIceServer[] {
@@ -23,13 +35,38 @@ function turnServers(): RTCIceServer[] {
 /**
  * ICE-конфигурация по режиму:
  *  - `lan` — только host-кандидаты (прямая связь в одной сети, без STUN);
- *  - `internet` — STUN + опционально TURN для разных сетей.
+ *  - `internet` — STUN + TURN (свой из сборки, затем публичный PeerJS).
  */
 export function iceConfig(mode: ConnectionMode): RTCConfiguration {
   if (mode === 'lan') return { iceServers: [] };
-  const servers: RTCIceServer[] = [{ urls: STUN_GOOGLE }];
-  for (const s of turnServers()) servers.push(s);
-  return { iceServers: servers };
+  return { iceServers: [{ urls: STUN_GOOGLE }, ...turnServers(), TURN_PEERJS] };
+}
+
+/**
+ * Кандидаты могут прийти раньше, чем применён remote description (offer/answer
+ * идёт отдельным сообщением): `addIceCandidate` до `setRemoteDescription`
+ * отклоняется, и кандидат молча теряется — соединение между устройствами не
+ * поднимается. Поэтому копим их до готовности remote description.
+ */
+function iceCandidateBuffer(pc: RTCPeerConnection): {
+  add: (candidate: RTCIceCandidateInit) => void;
+  remoteReady: () => void;
+} {
+  let ready = false;
+  const pending: RTCIceCandidateInit[] = [];
+  const tryAdd = (candidate: RTCIceCandidateInit) => {
+    pc.addIceCandidate(candidate).catch(() => {});
+  };
+  return {
+    add(candidate) {
+      if (ready) tryAdd(candidate);
+      else pending.push(candidate);
+    },
+    remoteReady() {
+      ready = true;
+      for (const candidate of pending.splice(0)) tryAdd(candidate);
+    },
+  };
 }
 
 /**
@@ -62,6 +99,7 @@ export function acceptConnection(
 ): Promise<RemoteConnection> {
   return new Promise((resolve, reject) => {
     const pc = new RTCPeerConnection(config);
+    const candidates = iceCandidateBuffer(pc);
     let reliable: RTCDataChannel | undefined;
     let unreliable: RTCDataChannel | undefined;
     let handler: ((msg: unknown) => void) | undefined;
@@ -96,13 +134,16 @@ export function acceptConnection(
       switch (msg.type) {
         case 'offer':
           pc.setRemoteDescription({ type: 'offer', sdp: msg.sdp })
-            .then(() => pc.createAnswer())
+            .then(() => {
+              candidates.remoteReady();
+              return pc.createAnswer();
+            })
             .then((answer) => pc.setLocalDescription(answer).then(() => answer))
             .then((answer) => sig.send({ type: 'answer', sdp: answer.sdp ?? '' }))
             .catch((err) => reject(toError(err)));
           break;
         case 'ice':
-          if (msg.candidate) pc.addIceCandidate(msg.candidate).catch(() => {});
+          if (msg.candidate) candidates.add(msg.candidate);
           break;
         case 'answer':
           break; // хост не получает answer
@@ -119,6 +160,7 @@ export function acceptConnection(
     };
 
     pc.onconnectionstatechange = () => {
+      if (pc.connectionState === 'failed') reject(new Error(t('error.connectionFailed')));
       if (pc.connectionState === 'failed' || pc.connectionState === 'closed') notifyClose();
     };
 
@@ -135,6 +177,7 @@ export function connectToHost(
 ): Promise<RemoteConnection> {
   return new Promise((resolve, reject) => {
     const pc = new RTCPeerConnection(config);
+    const candidates = iceCandidateBuffer(pc);
     const reliable = pc.createDataChannel('reliable', { ordered: true });
     const unreliable = pc.createDataChannel('unreliable', { ordered: false, maxRetransmits: 0 });
     let handler: ((msg: unknown) => void) | undefined;
@@ -165,16 +208,19 @@ export function connectToHost(
     unreliable.onmessage = (e) => handler?.(parse(e));
 
     pc.onconnectionstatechange = () => {
+      if (pc.connectionState === 'failed') reject(new Error(t('error.connectionFailed')));
       if (pc.connectionState === 'failed' || pc.connectionState === 'closed') notifyClose();
     };
 
     sig.onMessage((msg: SignalingMessage) => {
       switch (msg.type) {
         case 'answer':
-          pc.setRemoteDescription({ type: 'answer', sdp: msg.sdp }).catch((err) => reject(toError(err)));
+          pc.setRemoteDescription({ type: 'answer', sdp: msg.sdp })
+            .then(() => candidates.remoteReady())
+            .catch((err) => reject(toError(err)));
           break;
         case 'ice':
-          if (msg.candidate) pc.addIceCandidate(msg.candidate).catch(() => {});
+          if (msg.candidate) candidates.add(msg.candidate);
           break;
         case 'offer':
           break; // телефон не получает offer

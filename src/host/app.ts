@@ -27,9 +27,13 @@ const COUNTDOWN_MS = 3000;
 const RESULT_SHOW_MS = 7000;
 const NET_MODE_KEY = 'bpg.netmode';
 
+/** Свой WebSocket-сигналинг `/signal` есть только на dev/preview-сервере, не на Pages. */
+const LAN_SIGNALING_AVAILABLE = isLocalHostname(location.hostname);
+
 function loadHostMode(): ConnectionMode {
   try {
-    return parseMode(localStorage.getItem(NET_MODE_KEY), HOST_DEFAULT_MODE);
+    const saved = parseMode(localStorage.getItem(NET_MODE_KEY), HOST_DEFAULT_MODE);
+    return !LAN_SIGNALING_AVAILABLE && saved === 'lan' ? 'internet' : saved;
   } catch {
     return HOST_DEFAULT_MODE;
   }
@@ -500,20 +504,22 @@ export class HostApp {
     const error = this.netError
       ? `<p class="net-error">${escapeHtml(t('host.net.failed'))}<br><span class="net-error-detail">${escapeHtml(this.netError)}</span></p>`
       : '';
+    const options = LAN_SIGNALING_AVAILABLE
+      ? `<button class="net-option${lan ? ' active' : ''}" data-act="net" data-id="lan">${t('host.net.lan')}</button>
+        <button class="net-option${lan ? '' : ' active'}" data-act="net" data-id="internet">${t('host.net.internet')}</button>`
+      : `<button class="net-option active" data-act="net" data-id="internet">${t('host.net.internet')}</button>`;
     el.innerHTML = `
       <p class="net-title">${t('host.net.title')}</p>
-      <div class="net-options">
-        <button class="net-option${lan ? ' active' : ''}" data-act="net" data-id="lan">${t('host.net.lan')}</button>
-        <button class="net-option${lan ? '' : ' active'}" data-act="net" data-id="internet">${t('host.net.internet')}</button>
-      </div>
+      <div class="net-options">${options}</div>
       <p class="muted net-hint">${escapeHtml(t(lan ? 'host.net.lan.hint' : 'host.net.internet.hint'))}</p>
-      <p class="muted net-note">${t('host.net.qrNote')}</p>
+      ${LAN_SIGNALING_AVAILABLE ? `<p class="muted net-note">${t('host.net.qrNote')}</p>` : ''}
       ${error}
     `;
   }
 
   private setMode(mode: ConnectionMode): void {
     if (mode === this.mode) return;
+    if (mode === 'lan' && !LAN_SIGNALING_AVAILABLE) return;
     this.mode = mode;
     try {
       localStorage.setItem(NET_MODE_KEY, mode);
