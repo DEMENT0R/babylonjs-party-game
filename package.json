@@ -1,9 +1,9 @@
 {
-  "name": "babylonjs-party-game",
+  "name": "dvizh",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Сборник мини-игр для компании у телевизора (Babylon.js, GitHub Pages)",
+  "description": "Движ — мини-игры для компании у телевизора: телефоны-контроллеры, ТВ-экран (Babylon.js)",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

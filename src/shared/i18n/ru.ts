@@ -1,7 +1,7 @@
 /** RU-контент. Ключи — плоские строки, параметры — `{name}`. */
 export const ru: Record<string, string> = {
   // Общее
-  'app.name': 'Party Game',
+  'app.name': 'Движ',
   'app.version': 'версия {version}',
   'common.back': 'Назад',
   'common.close': 'Закрыть',
@@ -11,7 +11,7 @@ export const ru: Record<string, string> = {
   'common.no': 'Нет',
 
   // Хост — комната
-  'host.title': 'Party Game — Хост',
+  'host.title': 'Движ — Хост',
   'host.room.title': 'Комната',
   'host.room.scan': 'Отсканируй QR или зайди по коду',
   'host.players.title': 'Игроки ({count})',
@@ -37,7 +37,7 @@ export const ru: Record<string, string> = {
   'host.lobby.tiebreak': 'Ничья — рулетка!',
 
   // Телефон
-  'phone.title': 'Party Game',
+  'phone.title': 'Движ',
   'phone.join.title': 'Вход в игру',
   'phone.join.name': 'Твоё имя',
   'phone.join.avatar': 'Аватар',
