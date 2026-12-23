@@ -232,4 +232,6 @@ export const ru: Record<string, string> = {
   'error.roomNotFound': 'Комната не найдена',
   'error.roomFull': 'Комната заполнена',
   'error.connectionClosed': 'Соединение закрыто',
+  'error.signaling': 'Нет связи с сервером подключения',
+  'error.connectionFailed': 'Не удалось подключиться к комнате',
 } as const;

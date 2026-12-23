@@ -64,6 +64,7 @@ export class PhoneApp {
   private privateState: unknown = null;
   private lastRenderKey = '';
   private stats = loadStats();
+  private listenersBound = false;
 
   constructor(private readonly root: HTMLElement) {}
 
@@ -77,8 +78,11 @@ export class PhoneApp {
     this.roomCode = code;
     const net = /(?:^|[&#])net=([a-z]+)/.exec(location.hash);
     this.mode = parseMode(net?.[1] ?? null, PHONE_DEFAULT_MODE);
-    this.root.addEventListener('click', this.onClick);
-    this.root.addEventListener('keydown', this.onKeyDown);
+    if (!this.listenersBound) {
+      this.listenersBound = true;
+      this.root.addEventListener('click', this.onClick);
+      this.root.addEventListener('keydown', this.onKeyDown);
+    }
 
     const identity = loadIdentity();
     if (identity) {
@@ -545,8 +549,9 @@ export class PhoneApp {
   }
 
   private renderError(message: string): void {
+    const text = message.trim() || t('error.connectionFailed');
     this.root.innerHTML = `<div class="phone-wrap"><div class="phone-card">
-      <p class="error">${escapeHtml(message)}</p>
+      <p class="error">${escapeHtml(text)}</p>
       <button id="retry-btn" class="btn">${t('common.back')}</button>
     </div></div>`;
     this.root.querySelector('#retry-btn')?.addEventListener('click', () => this.start());
