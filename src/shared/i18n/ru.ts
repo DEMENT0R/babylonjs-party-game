@@ -9,6 +9,7 @@ export const ru: Record<string, string> = {
   'common.ok': 'OK',
   'common.yes': 'Да',
   'common.no': 'Нет',
+  'game.exit': 'Выйти из игры',
 
   // Хост — комната
   'host.title': 'Движ — Хост',

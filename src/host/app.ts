@@ -91,6 +91,7 @@ export class HostApp {
     this.sceneManager.showStub();
     this.renderConnectionMode();
     this.root.addEventListener('click', this.onActionClick);
+    this.root.addEventListener('change', this.onActionChange);
     if (isNewVersion(__APP_VERSION__)) openChangelogDialog(this.root, __APP_VERSION__);
     await this.drawQr();
 
@@ -174,7 +175,7 @@ export class HostApp {
     const dt = (now - this.lastFrame) / 1000;
     this.lastFrame = now;
     this.session.advance(dt);
-    this.lobby.tick(now, () => Math.random());
+    this.lobby.tick(Date.now(), () => Math.random());
     this.updateTransitions(now);
     this.updateCountdown(now);
     requestAnimationFrame(this.loop);
@@ -182,12 +183,22 @@ export class HostApp {
 
   private updateTransitions(now: number): void {
     // Голосование решило игру (таймером/рулеткой) — начать обратный отсчёт.
-    if (this.lobby.currentPhase === 'countdown' && this.countdownEndsAt === null && this.lobby.decidedGame) {
+    if (
+      !this.inGame &&
+      this.lobby.currentPhase === 'countdown' &&
+      this.countdownEndsAt === null &&
+      this.lobby.decidedGame
+    ) {
       this.beginCountdown();
       this.broadcastLobby();
       this.renderLobby();
     }
-    if (this.countdownEndsAt !== null && now >= this.countdownEndsAt && this.lobby.decidedGame) {
+    if (
+      !this.inGame &&
+      this.countdownEndsAt !== null &&
+      now >= this.countdownEndsAt &&
+      this.lobby.decidedGame
+    ) {
       const gameId = this.lobby.decidedGame;
       this.countdownEndsAt = null;
       void this.startGame(gameId);
@@ -201,7 +212,7 @@ export class HostApp {
   private updateCountdown(now: number): void {
     const el = this.root.querySelector<HTMLElement>('#countdown');
     if (!el) return;
-    if (this.lobby.currentPhase === 'countdown' && this.countdownEndsAt !== null) {
+    if (!this.inGame && this.lobby.currentPhase === 'countdown' && this.countdownEndsAt !== null) {
       el.hidden = false;
       el.textContent = t('host.lobby.starting', { n: Math.max(1, Math.ceil((this.countdownEndsAt - now) / 1000)) });
     } else {
@@ -297,6 +308,9 @@ export class HostApp {
           this.renderLobby();
         }
         break;
+      case 'abort':
+        if (this.isPhoneDirector(playerId)) this.exitGame();
+        break;
       default:
         break;
     }
@@ -349,6 +363,7 @@ export class HostApp {
   }
 
   private directorForce(gameId: string): void {
+    if (this.inGame) return;
     this.lobby.forcePick(gameId);
     this.beginCountdown();
     this.broadcastLobby();
@@ -392,22 +407,35 @@ export class HostApp {
       this.beginNextVoting();
       return;
     }
+    this.countdownEndsAt = null;
     this.inGame = true;
     this.renderLobby();
+    this.renderHud();
     try {
       this.session.setPlayers(this.lobby.activePlayers());
-      await this.session.startGame(entry, randomSeed());
+      const started = await this.session.startGame(entry, randomSeed());
+      if (!started || !this.inGame) return;
       this.transport.broadcast(makeEnvelope('game-start', { gameId }));
       this.renderHud();
     } catch (err) {
       console.error('[host] game failed', err);
+      if (!this.inGame) return;
       this.abortGame({ reason: 'aborted' });
     }
   }
 
+  /** Выход из активной игры: прерывает её и возвращает лобби в ожидание. */
+  private exitGame(): void {
+    if (!this.inGame) return;
+    this.countdownEndsAt = null;
+    this.session.abort();
+  }
+
   private handleGameEnd(result: EndResult): void {
-    const winner = topScorePlayer(result.scores);
-    this.lobby.recordResult(result.scores, winner);
+    const aborted = result.reason === 'aborted';
+    const winner = aborted ? null : topScorePlayer(result.scores);
+    if (aborted) this.lobby.returnToWaiting();
+    else this.lobby.recordResult(result.scores, winner);
     const scene = this.gameScene;
     this.gameScene = null;
     this.session.reset();
@@ -415,12 +443,13 @@ export class HostApp {
     this.sceneManager.showStub();
 
     this.inGame = false;
+    this.countdownEndsAt = null;
     this.announceText = null;
     this.timerText = null;
     this.gameBroadcast = null;
     this.renderGameContent();
     this.transport.broadcast(makeEnvelope('game-end', { scores: result.scores, winner, reason: result.reason }));
-    this.resultsEndsAt = performance.now() + RESULT_SHOW_MS;
+    this.resultsEndsAt = aborted ? null : performance.now() + RESULT_SHOW_MS;
     this.broadcastLobby();
     this.renderLobby();
     this.renderHud();
@@ -524,6 +553,9 @@ export class HostApp {
         this.resultsEndsAt = null;
         this.beginNextVoting();
         break;
+      case 'abort-game':
+        this.exitGame();
+        break;
       case 'finale':
         this.lobby.beginFinale();
         this.broadcastLobby();
@@ -534,17 +566,19 @@ export class HostApp {
         this.broadcastLobby();
         this.renderLobby();
         break;
-      case 'duration': {
-        const value = Number((el as HTMLSelectElement).value);
-        if (Number.isFinite(value)) this.lobby.configure({ voteDurationMs: value });
-        break;
-      }
       case 'net':
         if (id === 'lan' || id === 'internet') this.setMode(id);
         break;
       default:
         break;
     }
+  };
+
+  private readonly onActionChange = (ev: Event): void => {
+    const el = (ev.target as HTMLElement).closest<HTMLElement>('[data-act="duration"]');
+    if (!el) return;
+    const value = Number((el as HTMLSelectElement).value);
+    if (Number.isFinite(value)) this.lobby.configure({ voteDurationMs: value });
   };
 
   private gameTitle(gameId: string | null): string {
@@ -689,10 +723,14 @@ export class HostApp {
   private renderHud(): void {
     const hud = this.root.querySelector<HTMLElement>('#game-hud');
     if (!hud) return;
-    const hasContent = this.announceText !== null || this.timerText !== null;
-    hud.hidden = !hasContent || !this.inGame;
+    hud.hidden = !this.inGame;
+    if (!this.inGame) {
+      hud.innerHTML = '';
+      return;
+    }
     hud.innerHTML = `${this.announceText ? `<p class="announce">${escapeHtml(this.announceText)}</p>` : ''}
-      ${this.timerText ? `<p class="timer">${escapeHtml(this.timerText)}</p>` : ''}`;
+      ${this.timerText ? `<p class="timer">${escapeHtml(this.timerText)}</p>` : ''}
+      <button class="btn secondary" data-act="abort-game">${t('game.exit')}</button>`;
   }
 
   private renderGameContent(): void {

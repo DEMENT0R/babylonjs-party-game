@@ -177,7 +177,8 @@ export class PhoneApp {
   private handleLobby(payload: unknown): void {
     if (!isRecord(payload)) return;
     this.lobby = payload as unknown as LobbyState;
-    if (!this.currentGameId) this.renderLobby();
+    if (this.currentGameId) this.renderGame();
+    else this.renderLobby();
   }
 
   private handleGameStart(payload: unknown): void {
@@ -325,17 +326,23 @@ export class PhoneApp {
   }
 
   private renderGame(): void {
-    if (!this.currentGameId) return;
-    // Снапшоты приходят 20 Гц; перерисовываем только при изменении состояния,
-    // иначе ввод (текст/рисование) стирается между снапшотами.
-    const key = `${this.currentGameId}\u0000${JSON.stringify(this.broadcastState)}\u0000${JSON.stringify(this.privateState)}`;
-    if (key === this.lastRenderKey) return;
-    this.lastRenderKey = key;
-    const title = this.titleOf(this.currentGameId);
-    const ui = renderGameUi(this.currentGameId, this.broadcastState, this.privateState, (id) => this.nameOf(id));
-    this.root.innerHTML = `<div class="phone-wrap"><div class="phone-card">
-      <h2>${escapeHtml(title)}</h2>${ui}
+    const gameId = this.currentGameId;
+    if (!gameId) return;
+    const title = this.titleOf(gameId);
+    const isDirector = this.playerId !== null && this.lobby?.directorId === this.playerId;
+    const ui =
+      this.privateState === null
+        ? `<p class="muted">${t('phone.waiting')}</p>`
+        : renderGameUi(gameId, this.broadcastState, this.privateState, (id) => this.nameOf(id));
+    const exit = isDirector ? `<button class="btn secondary full" data-act="abort-game">${t('game.exit')}</button>` : '';
+    const html = `<div class="phone-wrap"><div class="phone-card">
+      <h2>${escapeHtml(title)}</h2>${ui}${exit}
     </div></div>`;
+    // Снапшоты приходят 20 Гц; перерисовываем только при изменении разметки,
+    // иначе ввод (наклон/текст/рисование) стирается между снапшотами.
+    if (html === this.lastRenderKey) return;
+    this.lastRenderKey = html;
+    this.root.innerHTML = html;
     this.bindGameControls();
   }
 
@@ -458,6 +465,9 @@ export class PhoneApp {
         break;
       case 'start':
         this.send('lobby-action', { action: 'start' });
+        break;
+      case 'abort-game':
+        this.send('lobby-action', { action: 'abort' });
         break;
       case 'skip':
         this.send('lobby-action', { action: 'skip' });

@@ -39,6 +39,7 @@ export class Session {
   private acc = 0;
   private snapAcc = 0;
   private ended = false;
+  private loadToken = 0;
 
   constructor(private readonly events: SessionEvents) {}
 
@@ -59,11 +60,12 @@ export class Session {
     this.syncPlayers();
   }
 
-  async startGame(entry: GameEntry, seed: number): Promise<void> {
+  async startGame(entry: GameEntry, seed: number): Promise<boolean> {
+    const token = ++this.loadToken;
     this.setPhase('loading');
     const mod = await entry.load();
+    if (token !== this.loadToken) return false;
     const game = mod.default;
-    this.game = game;
     this.ended = false;
     this.acc = 0;
     this.snapAcc = 0;
@@ -90,10 +92,21 @@ export class Session {
       random: () => rng(),
     });
 
-    await game.setup(this.ctx);
+    try {
+      await game.setup(this.ctx);
+    } catch (err) {
+      game.dispose();
+      throw err;
+    }
+    if (token !== this.loadToken) {
+      game.dispose();
+      return false;
+    }
+    this.game = game;
     this.known.clear();
     this.syncPlayers();
     this.setPhase('running');
+    return true;
   }
 
   /** Фиксированный шаг + периодические снапшоты. Детерминировано при заданном seed. */
@@ -120,11 +133,22 @@ export class Session {
   abort(): void {
     if (this.phase === 'running') {
       this.finish({ scores: this.emptyScores(), reason: 'aborted' });
+      return;
+    }
+    if (this.phase === 'loading') {
+      // Отменяем незавершённый запуск: startGame сам освободит игру после await.
+      this.loadToken++;
+      this.ended = true;
+      this.router.bind(null, null, null);
+      this.ctx = null;
+      this.setPhase('results');
+      this.events.onEnd({ scores: this.emptyScores(), reason: 'aborted' });
     }
   }
 
   /** Сброс после results → lobby; освобождает ресурсы игры. */
   reset(): void {
+    this.loadToken++;
     this.router.bind(null, null, null);
     if (this.game) {
       this.game.dispose();

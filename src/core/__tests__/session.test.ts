@@ -110,6 +110,26 @@ describe('Session', () => {
     expect(fake.receivedInput).toHaveLength(1);
   });
 
+  it('аборт во время загрузки отменяет запуск', async () => {
+    const h = makeHarness();
+    const fake = makeFakeGame();
+    const gate = Promise.withResolvers<typeof fake.mod>();
+    const entry = { meta: fake.game.meta, load: () => gate.promise };
+    h.session.setPlayers(PLAYERS);
+
+    const starting = h.session.startGame(entry, 1);
+    expect(h.session.currentPhase).toBe('loading');
+    h.session.abort();
+    expect(h.session.currentPhase).toBe('results');
+    expect(h.ended).toHaveLength(1);
+
+    gate.resolve(fake.mod);
+    expect(await starting).toBe(false);
+    expect(h.session.currentPhase).toBe('results');
+    expect(h.session.activeGameId).toBeNull();
+    expect(fake.calls).not.toContain('setup');
+  });
+
   it('не тикает после конца (нет утечки тиков)', async () => {
     const h = makeHarness();
     const fake = makeFakeGame({ endOnTick: 1 });
