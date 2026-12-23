@@ -19,7 +19,7 @@ import type { EndResult } from '@/core/contracts/types';
 import { isRecord, asString } from '@/shared/validate';
 import { escapeHtml } from '@/shared/dom';
 import { joinOrigin } from '@/shared/net';
-import { HOST_DEFAULT_MODE, parseMode, type ConnectionMode } from '@/shared/connection-mode';
+import { HOST_DEFAULT_MODE, isLocalHostname, parseMode, type ConnectionMode } from '@/shared/connection-mode';
 import { t } from '@/core/i18n';
 import { renderHostGameUi } from './games';
 
@@ -100,7 +100,7 @@ export class HostApp {
   }
 
   /** (Пере)запуск сигналинга по текущему режиму; ошибка — в панель, а не пустой экран. */
-  private async initSignaling(): Promise<void> {
+  private async initSignaling(allowLanFallback = true): Promise<void> {
     this.signalingHost?.close();
     this.signalingHost = null;
     this.netError = null;
@@ -122,6 +122,21 @@ export class HostApp {
         }
       });
     } catch (err) {
+      // Локальный запуск без доступа к PeerJS-облаку (или со старым выбором
+      // «интернет» в localStorage): молча переключаемся на свой LAN-сигналинг.
+      if (mode === 'internet' && allowLanFallback && isLocalHostname(location.hostname)) {
+        console.warn('[host] internet signaling failed, fallback to lan', err);
+        this.mode = 'lan';
+        try {
+          localStorage.setItem(NET_MODE_KEY, 'lan');
+        } catch {
+          /* приватный режим */
+        }
+        this.renderConnectionMode();
+        void this.drawQr();
+        await this.initSignaling(false);
+        return;
+      }
       this.netError = err instanceof Error ? err.message : String(err);
       console.error('[host] signaling failed', err);
     }
