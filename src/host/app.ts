@@ -598,11 +598,6 @@ export class HostApp {
     const panel = this.root.querySelector<HTMLElement>('#lobby-panel');
     if (!panel) return;
 
-    if (this.inGame) {
-      panel.innerHTML = `<h2>${this.gameTitle(this.lobby.decidedGame)}</h2><p class="muted">${t('phone.waiting')}</p>`;
-      return;
-    }
-
     const players = snap.players
       .map(
         (p) => `<li>
@@ -727,6 +722,7 @@ export class HostApp {
   }
 
   private renderHud(): void {
+    this.setScreen();
     const hud = this.root.querySelector<HTMLElement>('#game-hud');
     if (!hud) return;
     hud.hidden = !this.inGame;
@@ -737,6 +733,14 @@ export class HostApp {
     hud.innerHTML = `${this.announceText ? `<p class="announce">${escapeHtml(this.announceText)}</p>` : ''}
       ${this.timerText ? `<p class="timer">${escapeHtml(this.timerText)}</p>` : ''}
       <button class="btn secondary" data-act="abort-game">${t('game.exit')}</button>`;
+  }
+
+  /** В игре лобби-разметка скрыта целиком, наружу остаются только canvas и игровой UI. */
+  private setScreen(): void {
+    const topbar = this.root.querySelector<HTMLElement>('.topbar');
+    const layout = this.root.querySelector<HTMLElement>('.host-layout');
+    if (topbar) topbar.hidden = this.inGame;
+    if (layout) layout.hidden = this.inGame;
   }
 
   private renderGameContent(): void {
