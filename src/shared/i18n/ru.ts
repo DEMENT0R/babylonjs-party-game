@@ -28,7 +28,7 @@ export const ru: Record<string, string> = {
   'host.lobby.results.title': 'Результаты',
   'host.lobby.results.next': 'Следующая игра',
   'host.lobby.standings': 'Турнирная таблица',
-  'host.lobby.noEligible': 'Нет доступных игр',
+  'host.lobby.needPlayers': 'Нужно минимум {n} игроков',
   'host.lobby.director.you': 'Ты — ведущий',
   'host.lobby.director.skip': 'Пропустить голосование',
   'host.lobby.director.force': 'Выбрать игру',

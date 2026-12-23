@@ -52,6 +52,7 @@ export class LobbyEngine {
   private recentlyPlayed: string[] = [];
   private scores: ScoreMap = {};
   private options: VoteOption[] = [];
+  private minPlayersNeeded = 0;
   private readonly votes = new Map<PlayerId, string>();
   private timerEndsAt: number | null = null;
   private nextGameId: string | null = null;
@@ -107,6 +108,18 @@ export class LobbyEngine {
     return this.players.filter((p) => !this.spectators.has(p.id));
   }
 
+  /** Минимальное число игроков, при котором появится хотя бы одна допустимая игра. */
+  minPlayersFor(entries: Record<string, GameEntry>): number {
+    let min = Infinity;
+    for (const entry of Object.values(entries)) {
+      const meta = entry.meta;
+      if (!meta.flags.enabled) continue;
+      if (!hasAnyInput(meta.inputs, this.config.availableInputs)) continue;
+      min = Math.min(min, meta.minPlayers);
+    }
+    return min === Infinity ? 0 : min;
+  }
+
   /** Допустимые игры (§6.3): enabled, min/max, ввод, не в «недавних», beta отдельно. */
   computeEligibility(entries: Record<string, GameEntry>): {
     standard: VoteOption[];
@@ -134,6 +147,7 @@ export class LobbyEngine {
     this.nextGameId = null;
     const { standard, beta } = this.computeEligibility(entries);
     this.options = [...standard, ...beta];
+    this.minPlayersNeeded = this.minPlayersFor(entries);
     this.phase = 'voting';
     this.timerEndsAt = Date.now() + this.config.voteDurationMs;
   }
@@ -207,6 +221,16 @@ export class LobbyEngine {
     this.nextGameId = null;
   }
 
+  /** Вернуться в ожидание игроков, не трогая счёт (например, слишком мало игроков). */
+  returnToWaiting(): void {
+    this.phase = 'waiting';
+    this.options = [];
+    this.votes.clear();
+    this.timerEndsAt = null;
+    this.nextGameId = null;
+    this.spectators.clear();
+  }
+
   /** Реванш: новая сессия с теми же игроками, очки сброшены. */
   rematch(): void {
     for (const id of Object.keys(this.scores)) this.scores[id] = 0;
@@ -255,6 +279,7 @@ export class LobbyEngine {
       directorId: this.directorId,
       options: [...this.options],
       votes,
+      minPlayersNeeded: this.minPlayersNeeded,
       timerEndsAt: this.timerEndsAt,
       recentlyPlayed: [...this.recentlyPlayed],
       lastResults: this.lastResults,

@@ -282,12 +282,17 @@ export class HostApp {
     return this.lobby.snapshot().directorId === playerId;
   }
 
+  private canBeginVoting(): boolean {
+    const { standard, beta } = this.lobby.computeEligibility(games);
+    return standard.length + beta.length > 0;
+  }
+
   private directorStartVoting(): void {
-    if (this.lobby.currentPhase === 'waiting' || this.lobby.currentPhase === 'results') {
-      this.lobby.beginVoting(games);
-      this.broadcastLobby();
-      this.renderLobby();
-    }
+    if (this.lobby.currentPhase !== 'waiting' && this.lobby.currentPhase !== 'results') return;
+    if (!this.canBeginVoting()) return; // некому играть — остаёмся ждать
+    this.lobby.beginVoting(games);
+    this.broadcastLobby();
+    this.renderLobby();
   }
 
   private directorSkip(): void {
@@ -323,6 +328,12 @@ export class HostApp {
   }
 
   private beginNextVoting(): void {
+    if (!this.canBeginVoting()) {
+      this.lobby.returnToWaiting();
+      this.broadcastLobby();
+      this.renderLobby();
+      return;
+    }
     this.lobby.beginVoting(games);
     this.broadcastLobby();
     this.renderLobby();
@@ -485,11 +496,15 @@ export class HostApp {
 
     let phaseHtml: string;
     switch (snap.phase) {
-      case 'waiting':
-        phaseHtml = `<h2>${t('host.waiting')}</h2>
+      case 'waiting': {
+        const minNeeded = this.lobby.minPlayersFor(games);
+        phaseHtml = `<h2 class="waiting-title">${t('host.waiting')}</h2>
           <p class="muted">${t('host.room.scan')}</p>
-          <button class="btn" data-act="start">${t('host.lobby.director.countdown')}</button>`;
+          ${snap.players.length >= minNeeded
+            ? `<button class="btn" data-act="start">${t('host.lobby.director.countdown')}</button>`
+            : `<p class="muted">${t('host.lobby.needPlayers', { n: minNeeded })}</p>`}`;
         break;
+      }
       case 'voting':
         phaseHtml = this.renderVoting(snap);
         break;
@@ -513,7 +528,8 @@ export class HostApp {
 
   private renderVoting(snap: LobbyState): string {
     if (snap.options.length === 0) {
-      return `<h2>${t('host.lobby.vote.title')}</h2><p class="muted">${t('host.lobby.noEligible')}</p>`;
+      const minNeeded = snap.minPlayersNeeded || this.lobby.minPlayersFor(games);
+      return `<h2>${t('host.lobby.vote.title')}</h2><p class="muted">${t('host.lobby.needPlayers', { n: minNeeded })}</p>`;
     }
     const active = this.lobby.activePlayers().length || 1;
     const bars = snap.options

@@ -274,7 +274,7 @@ export class PhoneApp {
       .join('');
 
     return `<h2>${t('phone.vote.title')}</h2>
-      ${snap.options.length ? `<div class="vote-list">${options}</div>` : `<p class="muted">${t('host.lobby.noEligible')}</p>`}
+      ${snap.options.length ? `<div class="vote-list">${options}</div>` : `<p class="muted">${t('host.lobby.needPlayers', { n: snap.minPlayersNeeded })}</p>`}
       <div class="director-row">
         <button class="btn secondary" data-act="abstain">${t('phone.vote.abstain')}</button>
         ${isDirector ? `<button class="btn secondary" data-act="skip">${t('host.lobby.director.skip')}</button>` : ''}

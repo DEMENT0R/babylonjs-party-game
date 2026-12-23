@@ -55,6 +55,33 @@ describe('LobbyEngine: допустимость', () => {
     expect(standard.map((o) => o.gameId)).not.toContain('a');
     expect(standard.map((o) => o.gameId)).toContain('b');
   });
+
+  it('minPlayersFor — минимум игроков для хотя бы одной игры', () => {
+    const engine = new LobbyEngine('T');
+    expect(
+      engine.minPlayersFor({
+        a: entry('a', { minPlayers: 3 }),
+        b: entry('b', { minPlayers: 2 }),
+        c: entry('c', { flags: { enabled: false }, minPlayers: 1 }),
+        d: entry('d', { inputs: ['gamepad'], minPlayers: 1 }),
+      }),
+    ).toBe(2);
+  });
+
+  it('returnToWaiting возвращает в ожидание, сохраняя очки', () => {
+    const engine = new LobbyEngine('T');
+    engine.addPlayer(p1);
+    engine.addPlayer(p2);
+    engine.forcePick('a');
+    engine.recordResult({ p1: 5, p2: 2 }, p1.id);
+    engine.beginVoting(two);
+
+    engine.returnToWaiting();
+    expect(engine.currentPhase).toBe('waiting');
+    expect(engine.snapshot().options).toEqual([]);
+    expect(engine.snapshot().nextGameId).toBeNull();
+    expect(engine.snapshot().scores).toEqual({ p1: 5, p2: 2 });
+  });
 });
 
 describe('LobbyEngine: голосование', () => {

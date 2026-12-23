@@ -17,6 +17,8 @@ export interface LobbyState {
   directorId: PlayerId | null;
   options: VoteOption[];
   votes: Record<PlayerId, string>;
+  /** Минимум игроков, чтобы появилась хотя бы одна игра (для подсказки). */
+  minPlayersNeeded: number;
   timerEndsAt: number | null;
   recentlyPlayed: string[];
   lastResults: ScoreMap | null;
@@ -35,6 +37,7 @@ export function emptyLobbyState(roomCode: string): LobbyState {
     directorId: null,
     options: [],
     votes: {},
+    minPlayersNeeded: 0,
     timerEndsAt: null,
     recentlyPlayed: [],
     lastResults: null,
