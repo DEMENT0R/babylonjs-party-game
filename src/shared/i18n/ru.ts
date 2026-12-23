@@ -17,6 +17,12 @@ export const ru: Record<string, string> = {
   'host.players.title': 'Игроки ({count})',
   'host.waiting': 'Ждём игроков…',
   'host.changelog': 'Что нового',
+  'host.net.title': 'Как подключаются игроки',
+  'host.net.lan': 'Одна Wi‑Fi сеть',
+  'host.net.lan.hint': 'Все в одной Wi‑Fi (например, домашней). Данные идут напрямую — быстро и надёжно.',
+  'host.net.internet': 'Через интернет',
+  'host.net.internet.hint': 'Друзья не рядом или на мобильном интернете. Работает не всегда — у части операторов подключение может не установиться. Если не выходит, соберитесь в одной Wi‑Fi.',
+  'host.net.qrNote': 'После переключения QR-код обновится — отсканируйте его заново.',
   'host.changelog.title': 'Что нового',
   'host.noPlayers': 'Пока никого нет',
 

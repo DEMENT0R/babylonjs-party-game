@@ -2,8 +2,8 @@ import QRCode from 'qrcode';
 import type { Scene } from '@babylonjs/core';
 import { SceneManager } from './scene';
 import { isNewVersion, openChangelogDialog } from './changelog';
-import { PeerJSSignaling } from '@/core/transport/peerjs';
-import { acceptConnection } from '@/core/transport/connection';
+import { createSignaling } from '@/core/transport/create-signaling';
+import { acceptConnection, iceConfig } from '@/core/transport/connection';
 import { Transport } from '@/core/transport/transport';
 import { Session } from '@/core/lifecycle/session';
 import type { SessionEvents } from '@/core/lifecycle/session';
@@ -19,11 +19,21 @@ import type { EndResult } from '@/core/contracts/types';
 import { isRecord, asString } from '@/shared/validate';
 import { escapeHtml } from '@/shared/dom';
 import { joinOrigin } from '@/shared/net';
+import { HOST_DEFAULT_MODE, parseMode, type ConnectionMode } from '@/shared/connection-mode';
 import { t } from '@/core/i18n';
 import { renderHostGameUi } from './games';
 
 const COUNTDOWN_MS = 3000;
 const RESULT_SHOW_MS = 7000;
+const NET_MODE_KEY = 'bpg.netmode';
+
+function loadHostMode(): ConnectionMode {
+  try {
+    return parseMode(localStorage.getItem(NET_MODE_KEY), HOST_DEFAULT_MODE);
+  } catch {
+    return HOST_DEFAULT_MODE;
+  }
+}
 
 function parseHello(payload: unknown): HelloPayload | null {
   if (!isRecord(payload)) return null;
@@ -51,11 +61,11 @@ function topScorePlayer(scores: ScoreMap): PlayerId | null {
 
 export class HostApp {
   private readonly sceneManager: SceneManager;
-  private readonly signaling = new PeerJSSignaling();
   private readonly transport = new Transport();
   private readonly lobby: LobbyEngine;
   private readonly session: Session;
   private readonly roomCode = generateRoomCode();
+  private mode: ConnectionMode = loadHostMode();
   private gameScene: Scene | null = null;
   private countdownEndsAt: number | null = null;
   private resultsEndsAt: number | null = null;
@@ -77,14 +87,16 @@ export class HostApp {
   async start(): Promise<void> {
     this.renderShell();
     this.sceneManager.showStub();
+    this.renderConnectionMode();
     this.root.addEventListener('click', this.onActionClick);
     if (isNewVersion(__APP_VERSION__)) openChangelogDialog(this.root, __APP_VERSION__);
     await this.drawQr();
 
-    const host = await this.signaling.host(roomPeerId(this.roomCode));
+    const signaling = createSignaling(this.mode);
+    const host = await signaling.host(roomPeerId(this.roomCode));
     host.onPeer(async (sig) => {
       try {
-        const conn = await acceptConnection(sig);
+        const conn = await acceptConnection(sig, iceConfig(this.mode));
         const endpoint = this.transport.add(conn);
         endpoint.onMessage((msg) => this.handleMessage(endpoint.playerId, msg));
         conn.onClose(() => this.handleLeave(endpoint.playerId));
@@ -402,6 +414,7 @@ export class HostApp {
           <p><span class="room-code">${this.roomCode}</span></p>
           <p class="muted">${t('host.room.scan')}</p>
           <canvas id="qr-canvas"></canvas>
+          <div id="net-mode" class="net-toggle"></div>
         </section>
         <section class="panel lobby-panel" id="lobby-panel"></section>
       </main>
@@ -414,8 +427,35 @@ export class HostApp {
   private async drawQr(): Promise<void> {
     const canvas = this.root.querySelector<HTMLCanvasElement>('#qr-canvas');
     if (!canvas) return;
-    const url = `${joinOrigin()}${import.meta.env.BASE_URL}play#room=${this.roomCode}`;
+    const url = `${joinOrigin()}${import.meta.env.BASE_URL}play#room=${this.roomCode}&net=${this.mode}`;
     await QRCode.toCanvas(canvas, url, { width: 220, margin: 1 });
+  }
+
+  private renderConnectionMode(): void {
+    const el = this.root.querySelector<HTMLElement>('#net-mode');
+    if (!el) return;
+    const lan = this.mode === 'lan';
+    el.innerHTML = `
+      <p class="net-title">${t('host.net.title')}</p>
+      <div class="net-options">
+        <button class="net-option${lan ? ' active' : ''}" data-act="net" data-id="lan">${t('host.net.lan')}</button>
+        <button class="net-option${lan ? '' : ' active'}" data-act="net" data-id="internet">${t('host.net.internet')}</button>
+      </div>
+      <p class="muted net-hint">${escapeHtml(t(lan ? 'host.net.lan.hint' : 'host.net.internet.hint'))}</p>
+      <p class="muted net-note">${t('host.net.qrNote')}</p>
+    `;
+  }
+
+  private setMode(mode: ConnectionMode): void {
+    if (mode === this.mode) return;
+    this.mode = mode;
+    try {
+      localStorage.setItem(NET_MODE_KEY, mode);
+    } catch {
+      /* приватный режим */
+    }
+    this.renderConnectionMode();
+    void this.drawQr();
   }
 
   private readonly onActionClick = (ev: MouseEvent): void => {
@@ -461,6 +501,9 @@ export class HostApp {
         if (Number.isFinite(value)) this.lobby.configure({ voteDurationMs: value });
         break;
       }
+      case 'net':
+        if (id === 'lan' || id === 'internet') this.setMode(id);
+        break;
       default:
         break;
     }

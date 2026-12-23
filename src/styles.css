@@ -117,6 +117,50 @@ body {
   height: 220px;
 }
 
+.net-toggle {
+  margin-top: 14px;
+}
+
+.net-title {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.net-options {
+  display: flex;
+  gap: 6px;
+}
+
+.net-option {
+  flex: 1;
+  padding: 8px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  background: #ffffff08;
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.net-option.active {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: #ffffff10;
+}
+
+.net-hint {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.net-note {
+  margin: 6px 0 0;
+  font-size: 11px;
+}
+
 .players-list {
   list-style: none;
   margin: 0;

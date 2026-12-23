@@ -1,6 +1,7 @@
-import { PeerJSSignaling } from '@/core/transport/peerjs';
-import { connectToHost, type RemoteConnection } from '@/core/transport/connection';
+import { createSignaling } from '@/core/transport/create-signaling';
+import { connectToHost, iceConfig, type RemoteConnection } from '@/core/transport/connection';
 import { normalizeRoomCode, roomPeerId } from '@/shared/room';
+import { PHONE_DEFAULT_MODE, parseMode, type ConnectionMode } from '@/shared/connection-mode';
 import { isEnvelope, makeEnvelope } from '@/shared/protocol';
 import type { LobbyState } from '@/shared/lobby';
 import { isRecord } from '@/shared/validate';
@@ -56,6 +57,7 @@ export class PhoneApp {
   private playerId: string | null = null;
   private currentGameId: string | null = null;
   private roomCode = '';
+  private mode: ConnectionMode = PHONE_DEFAULT_MODE;
   private selectedAvatar = AVATARS[0];
   private lobby: LobbyState | null = null;
   private broadcastState: unknown = null;
@@ -73,6 +75,8 @@ export class PhoneApp {
       return;
     }
     this.roomCode = code;
+    const net = /(?:^|[&#])net=([a-z]+)/.exec(location.hash);
+    this.mode = parseMode(net?.[1] ?? null, PHONE_DEFAULT_MODE);
     this.root.addEventListener('click', this.onClick);
     this.root.addEventListener('keydown', this.onKeyDown);
 
@@ -88,8 +92,8 @@ export class PhoneApp {
 
   private async join(identity: Identity): Promise<void> {
     try {
-      const sig = await new PeerJSSignaling().join(roomPeerId(this.roomCode));
-      const conn = await connectToHost(sig);
+      const sig = await createSignaling(this.mode).join(roomPeerId(this.roomCode));
+      const conn = await connectToHost(sig, iceConfig(this.mode));
       this.conn = conn;
       conn.onMessage((msg) => this.handleMessage(msg));
       conn.onClose(() => this.renderError(t('error.connectionClosed')));

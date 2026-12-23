@@ -1,8 +1,36 @@
 import type { SignalingMessage, SignalingPeer } from './signaling';
+import type { ConnectionMode } from '@/shared/connection-mode';
 
-const RTC_CONFIG: RTCConfiguration = {
-  iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],
-};
+const STUN_GOOGLE = 'stun:stun.l.google.com:19302';
+
+/** TURN-серверы из конфига сборки (`VITE_TURN_URLS` через запятую, имя/пароль — `VITE_TURN_USERNAME`/`VITE_TURN_CREDENTIAL`). */
+function turnServers(): RTCIceServer[] {
+  const urls = import.meta.env.VITE_TURN_URLS as string | undefined;
+  if (!urls) return [];
+  const username = import.meta.env.VITE_TURN_USERNAME as string | undefined;
+  const credential = import.meta.env.VITE_TURN_CREDENTIAL as string | undefined;
+  return urls
+    .split(',')
+    .map((u) => u.trim())
+    .filter((u) => u.length > 0)
+    .map((urls) => ({
+      urls,
+      ...(username ? { username } : {}),
+      ...(credential ? { credential } : {}),
+    }));
+}
+
+/**
+ * ICE-конфигурация по режиму:
+ *  - `lan` — только host-кандидаты (прямая связь в одной сети, без STUN);
+ *  - `internet` — STUN + опционально TURN для разных сетей.
+ */
+export function iceConfig(mode: ConnectionMode): RTCConfiguration {
+  if (mode === 'lan') return { iceServers: [] };
+  const servers: RTCIceServer[] = [{ urls: STUN_GOOGLE }];
+  for (const s of turnServers()) servers.push(s);
+  return { iceServers: servers };
+}
 
 /**
  * Соединение с двумя DataChannel-ами (§5.2):
@@ -28,9 +56,12 @@ function toError(err: unknown): Error {
 }
 
 /** Хост: принять входящее соединение, ответить на offer, собрать каналы. */
-export function acceptConnection(sig: SignalingPeer): Promise<RemoteConnection> {
+export function acceptConnection(
+  sig: SignalingPeer,
+  config: RTCConfiguration = iceConfig('internet'),
+): Promise<RemoteConnection> {
   return new Promise((resolve, reject) => {
-    const pc = new RTCPeerConnection(RTC_CONFIG);
+    const pc = new RTCPeerConnection(config);
     let reliable: RTCDataChannel | undefined;
     let unreliable: RTCDataChannel | undefined;
     let handler: ((msg: unknown) => void) | undefined;
@@ -98,9 +129,12 @@ export function acceptConnection(sig: SignalingPeer): Promise<RemoteConnection> 
 }
 
 /** Телефон: создать каналы, послать offer, дождаться открытия надёжного. */
-export function connectToHost(sig: SignalingPeer): Promise<RemoteConnection> {
+export function connectToHost(
+  sig: SignalingPeer,
+  config: RTCConfiguration = iceConfig('internet'),
+): Promise<RemoteConnection> {
   return new Promise((resolve, reject) => {
-    const pc = new RTCPeerConnection(RTC_CONFIG);
+    const pc = new RTCPeerConnection(config);
     const reliable = pc.createDataChannel('reliable', { ordered: true });
     const unreliable = pc.createDataChannel('unreliable', { ordered: false, maxRetransmits: 0 });
     let handler: ((msg: unknown) => void) | undefined;
