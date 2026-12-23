@@ -532,3 +532,77 @@ body {
 .draw-board.tv {
   width: min(56vh, 70vw);
 }
+
+/* ── Лобби: живость ─────────────────────────────────────────────────────── */
+
+.room-code {
+  animation: room-glow 3.2s ease-in-out infinite;
+}
+
+@keyframes room-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 #f28c3840;
+  }
+  50% {
+    box-shadow: 0 0 18px 4px #f28c3840;
+  }
+}
+
+.players-list li {
+  animation: li-in 0.22s ease-out;
+}
+
+@keyframes li-in {
+  from {
+    opacity: 0.4;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.players-list .avatar {
+  display: inline-block;
+  animation: bob 3s ease-in-out infinite;
+}
+
+.players-list li:nth-child(2n) .avatar {
+  animation-delay: -1.5s;
+}
+
+@keyframes bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+.waiting-title {
+  animation: pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.vote-option .fill {
+  background-image: linear-gradient(90deg, var(--accent), #f7c948);
+  background-size: 200% 100%;
+  animation: shimmer 2.4s linear infinite;
+}
+
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
