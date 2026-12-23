@@ -6,7 +6,7 @@
 
 ```bash
 npm install
-npm run dev    # dev-сервер: http://localhost:5173
+npm run dev    # dev-сервер: http://localhost:5173 (слушает и локальную сеть)
 ```
 
 Два входа:
@@ -14,7 +14,7 @@ npm run dev    # dev-сервер: http://localhost:5173
 - `http://localhost:5173/` — хост (ТВ/ПК)
 - `http://localhost:5173/play.html` — телефон-контроллер
 
-Связка «хост ↔ телефон» работает через WebRTC + PeerJS (сигналинг — облако `0.peerjs.com`, нужен интернет). `localhost` считается secure context, поэтому две вкладки на одном ПК подключаются нормально; для реальных телефонов в локальной сети задеплойте на GitHub Pages (см. `.github/workflows/deploy.yml`, base-path `/babylonjs-party-game/`).
+Связка «хост ↔ телефон» работает через WebRTC + PeerJS (сигналинг — облако `0.peerjs.com`, нужен интернет). QR на хосте ведёт на LAN-IP машины, поэтому телефоны в той же Wi-Fi-сети подключаются напрямую (данные идут peer-to-peer); две вкладки на одном ПК тоже работают. Если IP в QR не подходит (несколько сетевых адаптеров), открой хост по нужному адресу из вывода Vite — тогда QR будет вести ровно на него. Продакшн-деплой — GitHub Pages (см. `.github/workflows/deploy.yml`, base-path `/babylonjs-party-game/`).
 
 Остальные команды: `npm run build` (билд), `npm run preview` (просмотр билда), `npm run check` / `npm run typecheck` / `npm run test` (проверки).
 

@@ -18,6 +18,7 @@ import type { LobbyState } from '@/shared/lobby';
 import type { EndResult } from '@/core/contracts/types';
 import { isRecord, asString } from '@/shared/validate';
 import { escapeHtml } from '@/shared/dom';
+import { joinOrigin } from '@/shared/net';
 import { t } from '@/core/i18n';
 import { renderHostGameUi } from './games';
 
@@ -402,7 +403,7 @@ export class HostApp {
   private async drawQr(): Promise<void> {
     const canvas = this.root.querySelector<HTMLCanvasElement>('#qr-canvas');
     if (!canvas) return;
-    const url = `${location.origin}${import.meta.env.BASE_URL}play#room=${this.roomCode}`;
+    const url = `${joinOrigin()}${import.meta.env.BASE_URL}play#room=${this.roomCode}`;
     await QRCode.toCanvas(canvas, url, { width: 220, margin: 1 });
   }
 
