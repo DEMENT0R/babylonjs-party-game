@@ -55,20 +55,28 @@ function lanHostsPlugin(): Plugin {
 }
 
 /**
- * Локальный сигналинг (LAN-режим): WebSocket `/signal` на dev-сервере,
+ * Локальный сигналинг (LAN-режим): WebSocket `/signal` на dev- и preview-сервере,
  * чтобы телефоны находили комнату без интернета и PeerJS-облака.
  */
+function attachSignaling(httpServer: { on(event: string, cb: (...args: unknown[]) => void): void } | null | undefined): void {
+  if (!httpServer) return;
+  const wss = new WebSocketServer({ noServer: true });
+  attachSignalServer(wss);
+  httpServer.on('upgrade', (req, socket, head) => {
+    if (req.url?.split('?')[0] === '/signal') {
+      wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
+    }
+  });
+}
+
 function signalingPlugin(): Plugin {
   return {
     name: 'local-signaling',
     configureServer(server) {
-      const wss = new WebSocketServer({ noServer: true });
-      attachSignalServer(wss);
-      server.httpServer?.on('upgrade', (req, socket, head) => {
-        if (req.url?.split('?')[0] === '/signal') {
-          wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
-        }
-      });
+      attachSignaling(server.httpServer);
+    },
+    configurePreviewServer(server) {
+      attachSignaling(server.httpServer);
     },
   };
 }

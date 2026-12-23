@@ -32,13 +32,14 @@ export class LocalSignaling implements SignalingAdapter {
   constructor(private readonly url?: string) {}
 
   async host(peerId: string): Promise<SignalingHost> {
-    const ws = new WebSocket(this.url ?? signalUrl());
+    const url = this.url ?? signalUrl();
+    const ws = new WebSocket(url);
     const callbacks: Array<(peer: SignalingPeer, meta: { peerId: string }) => void> = [];
     const handlers = new Map<string, Set<(msg: SignalingMessage) => void>>();
 
     await new Promise<void>((resolve, reject) => {
       ws.onopen = () => ws.send(JSON.stringify({ type: 'host', room: peerId }));
-      ws.onerror = () => reject(new Error('Не удалось запустить локальную комнату'));
+      ws.onerror = () => reject(new Error(`Не удалось запустить локальную комнату (${url})`));
       ws.onmessage = (ev) => {
         const m = parseWire(ev.data);
         if (m && m.type === 'ok') resolve();
@@ -85,12 +86,13 @@ export class LocalSignaling implements SignalingAdapter {
   }
 
   async join(hostPeerId: string): Promise<SignalingPeer> {
-    const ws = new WebSocket(this.url ?? signalUrl());
+    const url = this.url ?? signalUrl();
+    const ws = new WebSocket(url);
     const handlers = new Set<(msg: SignalingMessage) => void>();
 
     await new Promise<void>((resolve, reject) => {
       ws.onopen = () => ws.send(JSON.stringify({ type: 'join', room: hostPeerId }));
-      ws.onerror = () => reject(new Error('Не удалось подключиться к комнате'));
+      ws.onerror = () => reject(new Error(`Не удалось подключиться к комнате (${url})`));
       ws.onmessage = (ev) => {
         const m = parseWire(ev.data);
         if (!m) return;
