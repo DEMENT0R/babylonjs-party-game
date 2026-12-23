@@ -66,6 +66,8 @@ export class HostApp {
   private readonly session: Session;
   private readonly roomCode = generateRoomCode();
   private mode: ConnectionMode = loadHostMode();
+  private signalingHost: { close(): void } | null = null;
+  private netError: string | null = null;
   private gameScene: Scene | null = null;
   private countdownEndsAt: number | null = null;
   private resultsEndsAt: number | null = null;
@@ -92,22 +94,38 @@ export class HostApp {
     if (isNewVersion(__APP_VERSION__)) openChangelogDialog(this.root, __APP_VERSION__);
     await this.drawQr();
 
-    const signaling = createSignaling(this.mode);
-    const host = await signaling.host(roomPeerId(this.roomCode));
-    host.onPeer(async (sig) => {
-      try {
-        const conn = await acceptConnection(sig, iceConfig(this.mode));
-        const endpoint = this.transport.add(conn);
-        endpoint.onMessage((msg) => this.handleMessage(endpoint.playerId, msg));
-        conn.onClose(() => this.handleLeave(endpoint.playerId));
-      } catch (err) {
-        console.error('[host] accept failed', err);
-        sig.close();
-      }
-    });
-
     this.renderLobby();
     requestAnimationFrame(this.loop);
+    await this.initSignaling();
+  }
+
+  /** (Пере)запуск сигналинга по текущему режиму; ошибка — в панель, а не пустой экран. */
+  private async initSignaling(): Promise<void> {
+    this.signalingHost?.close();
+    this.signalingHost = null;
+    this.netError = null;
+    const mode = this.mode;
+
+    try {
+      const signaling = createSignaling(mode);
+      const host = await signaling.host(roomPeerId(this.roomCode));
+      this.signalingHost = host;
+      host.onPeer(async (sig) => {
+        try {
+          const conn = await acceptConnection(sig, iceConfig(mode));
+          const endpoint = this.transport.add(conn);
+          endpoint.onMessage((msg) => this.handleMessage(endpoint.playerId, msg));
+          conn.onClose(() => this.handleLeave(endpoint.playerId));
+        } catch (err) {
+          console.error('[host] accept failed', err);
+          sig.close();
+        }
+      });
+    } catch (err) {
+      this.netError = err instanceof Error ? err.message : String(err);
+      console.error('[host] signaling failed', err);
+    }
+    this.renderConnectionMode();
   }
 
   private readonly events: SessionEvents = {
@@ -435,6 +453,9 @@ export class HostApp {
     const el = this.root.querySelector<HTMLElement>('#net-mode');
     if (!el) return;
     const lan = this.mode === 'lan';
+    const error = this.netError
+      ? `<p class="net-error">${escapeHtml(t('host.net.failed'))}<br><span class="net-error-detail">${escapeHtml(this.netError)}</span></p>`
+      : '';
     el.innerHTML = `
       <p class="net-title">${t('host.net.title')}</p>
       <div class="net-options">
@@ -443,6 +464,7 @@ export class HostApp {
       </div>
       <p class="muted net-hint">${escapeHtml(t(lan ? 'host.net.lan.hint' : 'host.net.internet.hint'))}</p>
       <p class="muted net-note">${t('host.net.qrNote')}</p>
+      ${error}
     `;
   }
 
@@ -456,6 +478,7 @@ export class HostApp {
     }
     this.renderConnectionMode();
     void this.drawQr();
+    void this.initSignaling();
   }
 
   private readonly onActionClick = (ev: MouseEvent): void => {

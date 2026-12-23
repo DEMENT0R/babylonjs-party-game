@@ -161,6 +161,21 @@ body {
   font-size: 11px;
 }
 
+.net-error {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border: 1px solid var(--danger);
+  border-radius: 8px;
+  color: var(--danger);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.net-error-detail {
+  color: var(--muted);
+  font-size: 11px;
+}
+
 .players-list {
   list-style: none;
   margin: 0;
